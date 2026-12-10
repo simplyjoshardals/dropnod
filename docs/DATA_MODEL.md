@@ -1,0 +1,299 @@
+# DATA_MODEL.md: DropNod
+
+*Database: Cloudflare D1 (SQLite). Drafted 9 December 2026.*
+
+## 1. Entities
+
+| Table | Holds | Lifetime |
+|---|---|---|
+| `cards` | One delivery: buyer, window, rider, location, PIN, status | Until 72 hours after the window ends |
+| `vendor_leads` | Vendors who opted in to be contacted | Until they withdraw |
+| `daily_counts` | Anonymous totals per day | Indefinite |
+
+```mermaid
+erDiagram
+  cards {
+    TEXT id PK
+    TEXT request_id UK
+    TEXT status
+    INTEGER expires_at
+  }
+  vendor_leads {
+    TEXT phone PK
+    INTEGER consented_at
+  }
+  daily_counts {
+    TEXT day PK
+    TEXT metric PK
+    INTEGER count
+  }
+```
+
+**There are deliberately no relationships.** A foreign key from leads to cards would tie contact consent to data that must be deleted. Buyers and riders are not entities; they are fields on a card. Link tokens are not stored (see ARCHITECTURE.md).
+
+## 2. Schema
+
+All times are Unix seconds in UTC. The UI shows Africa/Lagos time. Phone numbers are stored as `234XXXXXXXXXX`.
+
+```sql
+-- migrations/0001_cards.sql
+CREATE TABLE cards (
+  id               TEXT PRIMARY KEY,
+  request_id       TEXT NOT NULL UNIQUE,
+  buyer_name       TEXT NOT NULL CHECK (length(buyer_name) BETWEEN 1 AND 60),
+  buyer_phone      TEXT CHECK (length(buyer_phone) = 13 AND buyer_phone NOT GLOB '*[^0-9]*'),
+  item             TEXT NOT NULL CHECK (length(item) BETWEEN 1 AND 100),
+  vendor_phone     TEXT NOT NULL CHECK (length(vendor_phone) = 13 AND vendor_phone NOT GLOB '*[^0-9]*'),
+  vendor_name      TEXT NOT NULL CHECK (length(vendor_name) BETWEEN 1 AND 60),
+  window_start     INTEGER NOT NULL,
+  window_end       INTEGER NOT NULL,
+  status           TEXT NOT NULL DEFAULT 'AWAITING_BUYER'
+                   CHECK (status IN ('AWAITING_BUYER','CONFIRMED','RESCHEDULE_REQUESTED','DELIVERED','CANCELLED')),
+  rider_name       TEXT CHECK (length(rider_name) <= 60),
+  rider_phone      TEXT CHECK (length(rider_phone) = 13 AND rider_phone NOT GLOB '*[^0-9]*'),
+  rider_version    INTEGER NOT NULL DEFAULT 1,
+  landmark         TEXT CHECK (length(landmark) <= 200),
+  gate_code        TEXT CHECK (length(gate_code) <= 40),
+  instruction      TEXT CHECK (length(instruction) <= 200),
+  lat              REAL CHECK (lat BETWEEN -90 AND 90),
+  lng              REAL CHECK (lng BETWEEN -180 AND 180),
+  reschedule_start INTEGER,
+  reschedule_note  TEXT CHECK (length(reschedule_note) <= 200),
+  delivery_pin     TEXT NOT NULL CHECK (delivery_pin GLOB '[0-9][0-9][0-9][0-9]'),
+  pin_attempts     INTEGER NOT NULL DEFAULT 0 CHECK (pin_attempts BETWEEN 0 AND 5),
+  delivered_at     INTEGER,
+  delivered_via    TEXT CHECK (delivered_via IN ('PIN','NO_PIN')),
+  no_pin_reason    TEXT CHECK (length(no_pin_reason) <= 200),
+  buyer_seen_at    INTEGER,
+  version          INTEGER NOT NULL DEFAULT 1,
+  created_at       INTEGER NOT NULL DEFAULT (unixepoch()),
+  updated_at       INTEGER NOT NULL DEFAULT (unixepoch()),
+  expires_at       INTEGER NOT NULL,
+  CHECK (window_end - window_start = 7200),
+  CHECK ((lat IS NULL) = (lng IS NULL)),
+  CHECK ((status = 'DELIVERED') = (delivered_at IS NOT NULL)),
+  CHECK ((status = 'DELIVERED') = (delivered_via IS NOT NULL)),
+  CHECK (delivered_via IS NOT 'NO_PIN' OR no_pin_reason IS NOT NULL)
+);
+CREATE INDEX idx_cards_expires ON cards (expires_at);
+```
+
+```sql
+-- migrations/0002_leads_counts.sql
+CREATE TABLE vendor_leads (
+  phone           TEXT PRIMARY KEY CHECK (length(phone) = 13 AND phone NOT GLOB '*[^0-9]*'),
+  consented_at    INTEGER NOT NULL DEFAULT (unixepoch()),
+  consent_version TEXT NOT NULL
+);
+
+CREATE TABLE daily_counts (
+  day    TEXT NOT NULL,
+  metric TEXT NOT NULL CHECK (metric IN
+         ('card_created','buyer_opened','buyer_responded','delivered','growth_click')),
+  count  INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, metric)
+);
+```
+
+**Non-obvious choices**
+- Rider fields are nullable because a rider may be assigned later.
+- `buyer_phone` is optional. With it, "Send to buyer" opens that chat and the rider can call; without it, the vendor picks the chat and no call button shows. It is deleted with the card.
+- There is no `window_end` for reschedules: windows are always 2 hours.
+- `version` stops a stale screen from overwriting a newer change.
+- `delivery_pin` is stored readable because the buyer must see it. It is short-lived.
+- `request_id` makes retries safe on bad networks. It must come from `crypto.randomUUID()`, since replaying it returns the vendor link.
+- `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. A new window can be at most 14 days ahead.
+- Phone numbers on leads are **unverified**. Anyone can type someone else's number, so confirm by message before marketing to it.
+
+### Status rules
+
+| From | Action | By | To |
+|---|---|---|---|
+| Awaiting, Confirmed | Confirm | Buyer | Confirmed |
+| Awaiting, Confirmed | Request reschedule | Buyer | Reschedule requested |
+| Reschedule requested | Approve the requested window | Vendor | Confirmed |
+| Reschedule requested | Decline, or set another window | Vendor | Awaiting |
+| Awaiting, Confirmed | Change window | Vendor | Awaiting |
+| Awaiting, Confirmed | Enter correct PIN | Rider | Delivered |
+| Any open status | Mark delivered without PIN | Vendor | Delivered |
+| Any open status | Cancel | Vendor | Cancelled |
+
+Delivered and Cancelled are final.
+
+## 3. Access rules
+
+D1 has no Row Level Security. **The Worker is the only way to the data**, so these rules are code.
+
+| Table | Read | Insert | Update | Delete |
+|---|---|---|---|---|
+| `cards` | Holder of a valid link, filtered by role | Anyone, rate-limited | By role, per status rules | Vendor of that card; cron |
+| `vendor_leads` | You, via the Cloudflare dashboard | Create request with consent ticked | Same | Vendor of a card with that phone; you |
+| `daily_counts` | You | Server only | Server only | You |
+
+### Policy 1: authenticate the link
+
+```ts
+type Role = 'v' | 'c' | 'r';
+
+// token = cardId.role.signature
+// signature = HMAC-SHA256(secret, `v1|cardId|role|ver`), where ver = rider_version for 'r', else 0
+async function authorize(env: Env, token: string) {
+  const [cardId, role, sig, extra] = token.split('.');
+  if (!cardId || !sig || extra !== undefined) return null;
+  if (role !== 'v' && role !== 'c' && role !== 'r') return null;
+
+  const card = await env.DB
+    .prepare('SELECT * FROM cards WHERE id = ?1 AND expires_at > unixepoch()')
+    .bind(cardId)
+    .first<CardRow>();
+  if (!card) return null;
+
+  const ver = role === 'r' ? card.rider_version : 0;
+  const ok = await verifyHmac(env.TOKEN_SECRET, `v1|${cardId}|${role}|${ver}`, sig);
+  return ok ? { card, role: role as Role } : null;
+}
+```
+
+`verifyHmac` must use `crypto.subtle.verify`, not `===`. `cardId` is 128 random bits.
+
+### Policy 2: return only listed fields
+
+Never return the row. Build each response by naming fields.
+
+| Field | Vendor | Buyer | Rider |
+|---|---|---|---|
+| Buyer name, item, window, status | Yes | Yes | Yes |
+| Rider name and phone | Yes | Yes | Yes |
+| Business name | Yes | Yes | Yes |
+| Vendor phone | Yes | Yes | No |
+| Landmark, gate code, instruction, pin | Yes | Yes | Yes |
+| Reschedule request | Yes | Yes | Status only |
+| Delivery PIN | No | **Yes** | **Never** |
+| Buyer phone (optional) | Yes | No | Yes, current rider only |
+| Buyer and rider links | Yes | No | No |
+
+### Policy 3: update only allowed columns, atomically
+
+Each action has its own strict Zod schema and its own SQL. No generic "update card" endpoint.
+
+```sql
+-- Buyer confirms
+UPDATE cards
+SET status='CONFIRMED', landmark=COALESCE(?3,landmark), gate_code=COALESCE(?4,gate_code),
+    instruction=COALESCE(?5,instruction), lat=COALESCE(?6,lat), lng=COALESCE(?7,lng),
+    version=version+1, updated_at=unixepoch()
+WHERE id=?1 AND version=?2 AND status IN ('AWAITING_BUYER','CONFIRMED')
+  AND expires_at > unixepoch();
+
+-- Vendor swaps rider
+UPDATE cards
+SET rider_name=?3, rider_phone=?4, rider_version=rider_version+1,
+    version=version+1, updated_at=unixepoch()
+WHERE id=?1 AND version=?2 AND status NOT IN ('DELIVERED','CANCELLED');
+
+-- Rider PIN, step 1: spend an attempt before comparing
+UPDATE cards SET pin_attempts = pin_attempts + 1
+WHERE id=?1 AND rider_version=?2 AND pin_attempts < 5
+  AND status IN ('AWAITING_BUYER','CONFIRMED') AND expires_at > unixepoch()
+RETURNING delivery_pin;
+
+-- Step 2: only if the PIN matched
+UPDATE cards
+SET status='DELIVERED', delivered_at=unixepoch(), delivered_via='PIN',
+    version=version+1, updated_at=unixepoch()
+WHERE id=?1 AND rider_version=?2 AND status IN ('AWAITING_BUYER','CONFIRMED');
+```
+
+If a statement changes no rows, return a conflict and reload. Never report success.
+
+### How each rule could be bypassed
+
+| Mistake | Result | Prevention |
+|---|---|---|
+| Role trusted without verifying the signature | Buyer becomes vendor | Role is inside the signed string |
+| Rider version left out of the signature | Old rider keeps access | Signed and re-checked in the update |
+| `return c.json(card)` | PIN and phones leak | One serializer per role, with tests |
+| Request body spread into SQL | Buyer sets `DELIVERED` | Strict schemas, fixed column lists |
+| Read attempts, then increment | Parallel guesses beat the limit | Single `UPDATE ... RETURNING` |
+| String-built SQL | Injection | `.bind()` only |
+| Injected script on a page | Steals saved vendor links | No raw HTML, strict CSP, no third-party scripts |
+
+**Rate limits:** use the Workers rate-limiting binding for create, update and PIN routes, keyed by IP for create and by card for the rest. It is approximate and per location, with 10 or 60 second periods, so it only slows abuse. The 5-attempt PIN lock in D1 is the exact limit. Many mobile users share an IP, so keep the create limit generous.
+
+## 4. Indexes and performance
+
+| Query | Frequency | Index |
+|---|---|---|
+| Card by ID | Every request | Primary key |
+| Duplicate create check | Each create | `request_id` unique |
+| Purge expired | Cron | `idx_cards_expires` |
+| Lead by phone | Rare | Primary key |
+
+- The vendor's "Today" list makes one request per saved card, which is fine for 10.
+- Each insert or delete also writes index rows, so one card costs several of the 100,000 daily row writes.
+- Nothing grows without limit except `daily_counts`, at 5 rows a day.
+
+## 5. Data lifecycle
+
+- **Cron, hourly:** `DELETE FROM cards WHERE expires_at <= unixepoch();`
+- **Before the cron runs:** expired cards are already rejected by `authorize`.
+- **Vendor deletes a card early:** `DELETE FROM cards WHERE id=?1;` All three links stop working.
+- **Cancelled or delivered cards:** same expiry as others.
+- **Lead withdrawal:** "Stop contacting me" on the vendor page deletes the row. The privacy notice gives a contact for later requests.
+- **No orphans:** there are no child rows or files.
+- **Device data:** the vendor page removes unavailable cards from `localStorage`.
+- **History:** deleted rows can be restored with D1 Time Travel for 7 days on Free. If you ever restore, run the purge immediately.
+
+## 6. Migrations and seed data
+
+**Setup you must do** (yarn; first run `yarn add -D wrangler`)
+1. `yarn wrangler d1 create delivery-card`
+2. Add the D1 binding `DB` to `wrangler.jsonc`.
+3. `yarn wrangler secret put TOKEN_SECRET` (32 random bytes). For local work, put it in `.dev.vars` and keep that file out of Git.
+4. Add the cron trigger `0 * * * *`.
+5. `yarn wrangler d1 migrations apply delivery-card --local`, then `--remote`.
+
+**Seed (local only)**
+
+```sql
+-- seed.sql: fake numbers, times relative to now
+INSERT INTO cards (id, request_id, buyer_name, item, vendor_phone, vendor_name,
+  window_start, window_end, status, delivery_pin, expires_at)
+VALUES
+ ('seedAwaiting','req-1','Ada','Ankara set','2348000000001','Ada''s Closet',
+  unixepoch()+3600, unixepoch()+10800,'AWAITING_BUYER','1234', unixepoch()+270000),
+ ('seedConfirmed','req-2','Tunde','Sneakers','2348000000001','Ada''s Closet',
+  unixepoch()+7200, unixepoch()+14400,'CONFIRMED','4821', unixepoch()+273600),
+ ('seedReschedule','req-3','Chioma','Hair bundle','2348000000001','Ada''s Closet',
+  unixepoch()+7200, unixepoch()+14400,'RESCHEDULE_REQUESTED','0907', unixepoch()+273600),
+ ('seedExpired','req-4','Old','Test','2348000000001','Ada''s Closet',
+  unixepoch()-300000, unixepoch()-292800,'AWAITING_BUYER','0000', unixepoch()-33600);
+
+UPDATE cards SET buyer_phone='2348000000003', rider_name='Musa', rider_phone='2348000000002',
+  landmark='Blue gate opposite the pharmacy', gate_code='B-2291'
+WHERE id='seedConfirmed';
+```
+
+Add a small `scripts/seed-links.ts` that signs and prints the three links for each seeded ID using your local secret.
+
+## 7. Security test cases
+
+Use two cards, A and B. Every "rejected" case must leave the database unchanged.
+
+- [ ] Change the card ID in A's token to B's: rejected.
+- [ ] Change `.c.` to `.v.` in a buyer token: rejected.
+- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected.
+- [ ] Rider response JSON contains no `delivery_pin` or `vendor_phone`.
+- [ ] Buyer response contains no buyer or vendor link, and no `buyer_phone`.
+- [ ] A card without a buyer phone saves, and the rider page shows no call button.
+- [ ] After a rider swap, the old rider link cannot read or deliver.
+- [ ] Five wrong PINs, then the correct one: still locked.
+- [ ] Send 20 wrong PINs in parallel: at most 5 are checked.
+- [ ] Add `"status":"DELIVERED"` to a buyer request: rejected.
+- [ ] Save with an old `version`: conflict, nothing overwritten.
+- [ ] Use a link for an expired or deleted card: "no longer available".
+- [ ] Open all three pages without acting: status unchanged.
+- [ ] Run the cron: expired cards go, others and leads stay.
+- [ ] Worker logs contain no tokens, phone numbers or gate codes.
+
+**Note:** "buyer opened" is recorded by a separate `POST` that sets `buyer_seen_at` once, so reading a card never writes.

@@ -1,0 +1,121 @@
+# BACKEND_CONTRACT.md: DropNod
+
+*What the UI needs from the Worker.*
+
+## 1. Changes applied to the other docs
+
+| Gap the design exposed | Change | Where |
+|---|---|---|
+| Customer could not tell who was sending | New required `vendor_name` | DATA_MODEL, REQUIREMENTS |
+| Static Next.js pages use inline scripts, which a strict CSP blocks | Add script hashes at build time | ARCHITECTURE |
+| Local development with a static export | Rewrite `/api` only in development | ARCHITECTURE |
+| Window changes affect expiry | Recompute `expires_at`, clear reschedule fields | This file |
+
+## 2. Requests
+
+- Token sent as `Authorization: Pass <token>`. JSON only. No streaming or pagination.
+- Every change sends `version`, except `create`, `seen`, `deliver` and `growth`.
+- Every successful card call returns the fresh card.
+
+| Method and path | Role | Body | Screen |
+|---|---|---|---|
+| `POST /api/cards` | none | `requestId, vendorName, vendorPhone, buyerName, buyerPhone?, item, windowStart, riderName?, riderPhone?, contactOptIn` | `/new` |
+| `GET /api/card` | v, c, r | none | all cards, logbook |
+| `DELETE /api/card` | v | `version` | `/v` |
+| `POST /api/card/seen` | c | none | `/c` |
+| `POST /api/card/confirm` | c | `version, landmark?, gateCode?, instruction?, lat?, lng?` | `/c` |
+| `POST /api/card/reschedule` | c | `version, windowStart?, note?` (at least one) | `/c` |
+| `PUT /api/card/rider` | v | `version, riderName, riderPhone` | `/v` |
+| `PUT /api/card/window` | v | `version, windowStart` | `/v` |
+| `POST /api/card/reschedule/approve` | v | `version` (needs a requested time) | `/v` |
+| `POST /api/card/reschedule/decline` | v | `version` | `/v` |
+| `POST /api/card/cancel` | v | `version` | `/v` |
+| `POST /api/card/delivered-no-pin` | v | `version, reason` | `/v` |
+| `PUT` or `DELETE /api/card/contact` | v | none | `/v` |
+| `POST /api/card/deliver` | r | `pin` | `/r` |
+| `POST /api/events/growth` | none | none | `/c` |
+
+`confirm` replaces only the location fields it is sent, so the one-tap confirm never wipes saved details. Use `COALESCE(?n, column)` in that update.
+
+## 3. Response shapes
+
+```ts
+type Status = 'AWAITING_BUYER' | 'CONFIRMED' | 'RESCHEDULE_REQUESTED' | 'DELIVERED' | 'CANCELLED';
+
+interface BaseCard {
+  passNo: string;        // first 4 characters of the card id, display only
+  version: number;
+  status: Status;
+  serverNow: number;     // so "window passed" does not trust the phone clock
+  vendorName: string;
+  buyerName: string;
+  item: string;
+  windowStart: number;
+  windowEnd: number;
+  rider: { name: string; phone: string } | null;
+}
+
+interface Place {
+  landmark: string | null;
+  gateCode: string | null;
+  instruction: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
+type CustomerCard = BaseCard & Place & {
+  role: 'c';
+  vendorPhone: string;
+  deliveryPin: string;
+  reschedule: { windowStart: number | null; note: string | null } | null;
+};
+
+type RiderCard = BaseCard & Place & {
+  role: 'r';
+  buyerPhone: string | null;
+  pinTriesLeft: number;
+};
+
+type VendorCard = BaseCard & Place & {
+  role: 'v';
+  vendorPhone: string;
+  buyerPhone: string | null;
+  buyerSeenAt: number | null;
+  reschedule: { windowStart: number | null; note: string | null } | null;
+  pinLocked: boolean;
+  delivered: { at: number; via: 'PIN' | 'NO_PIN'; reason: string | null } | null;
+  contactOptIn: boolean;
+  links: { vendor: string; customer: string; rider: string };
+};
+
+interface ApiError {
+  error: { code: ErrorCode; fields?: Record<string, string>; triesLeft?: number };
+  card?: CustomerCard | RiderCard | VendorCard;  // sent with CONFLICT
+}
+```
+
+## 4. Error codes
+
+| Code | HTTP | UI response |
+|---|---|---|
+| `INVALID_INPUT` | 400 | Field errors |
+| `FORBIDDEN` | 403 | Unavailable screen |
+| `GONE` | 404 | Unavailable screen (expired, deleted, bad or replaced link) |
+| `CONFLICT` | 409 | "This pass changed", show new card |
+| `NOT_ALLOWED` | 409 | Action no longer possible, reload |
+| `WRONG_PIN` | 422 | Tries left |
+| `PIN_LOCKED` | 423 | "Ask the vendor to confirm delivery" |
+| `RATE_LIMITED` | 429 | Wait a minute |
+| `UNAVAILABLE` | 503 | Server down or daily limit |
+
+`OFFLINE` and `TIMEOUT` (10s) are decided by the browser.
+
+## 5. Server rules
+
+- A window must end in the future and start no more than 14 days ahead.
+- Any window change sets `expires_at` again (including the 21-day cap).
+- Changing or approving a window clears `reschedule_start` and `reschedule_note`.
+
+## 6. Demo data
+
+Vendor "Ada's Closet" with five passes, one per status: sneakers for Tunde (awaiting), Ankara set for Chioma (confirmed, gate code `B-2291`, "Blue gate opposite the pharmacy"), hair bundle for Ibrahim (new time requested), perfume for Funke (delivered), shoes for Emeka (cancelled). Include one with a very long name and landmark, one with no rider, and one open-street delivery with a landmark and no gate code.

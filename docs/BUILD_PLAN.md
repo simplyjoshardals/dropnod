@@ -1,0 +1,239 @@
+# BUILD_PLAN.md: DropNod
+
+*Assumes about 30 focused hours a week, and that Workers and D1 are new to you. One branch per slice, built with Prompt 6.*
+
+## Order and risk
+
+| Slice | Hours |
+|---|---|
+| 0. The gate stands | 8 |
+| 1. Create a pass | 11 |
+| 2. Customer confirms | 10 |
+| 3. Rider delivers | 7 |
+| 4. Vendor controls | 11 |
+| 5. Gate logbook | 3 |
+| 6. Front gate | 12 |
+| 7. Night shift | 12 |
+| **Total** | **74** (about 2½ weeks) |
+
+**Why these are risky**
+
+- **T0.2, T0.4:** Cloudflare setup and CSP on a static export may be unfamiliar.
+- **T0.5, T2.4:** WhatsApp's browser may block GPS or lose storage.
+- **T1.2, T2.1, T3.2, T4.2:** a mistake exposes another person's data or fakes a delivery.
+- **T7.2:** free-tier behaviour of the rate-limit binding is unconfirmed.
+
+## Definition of done (every slice)
+
+- [ ] Works on the deployed site on a real phone, opened from WhatsApp
+- [ ] `yarn test`, `yarn typecheck` and `yarn lint` pass
+- [ ] Loading, empty, error and success states handled
+- [ ] No console errors; works at 360px
+- [ ] No secrets in the repo or client bundle
+- [ ] Easy for anyone (below)
+- [ ] Committed and merged
+
+### Easy for anyone
+
+- [ ] One main action per screen, with an icon and plain words
+- [ ] No instructions needed to know what to tap
+- [ ] Only necessary fields visible; sensible choices preselected
+- [ ] Phone numbers accepted however people type them
+- [ ] Mistakes can be fixed, and errors say how
+- [ ] Usable with one thumb, large phone text size and bright light
+
+## Slice 0. The gate stands (8h)
+
+The riskiest unknowns, tried while changing course is cheap.
+
+- [x] **T0.1 Scaffold the project** (1h)
+  - Build: `yarn create next-app dropnod` (TypeScript, Tailwind, App Router, no `src/`), static export for builds, `cacheComponents` and `partialPrefetching` removed, Yarn `node-modules` linker, Vitest, folders from ARCHITECTURE.md, Git, `.dev.vars` ignored
+  - Done when: `yarn build` writes `out/`; `yarn typecheck`, `yarn lint` and `yarn test` pass
+  - Depends on: none
+- [ ] **T0.2 Worker and D1** (2h) · RISKY
+  - Build: Pages project and private Worker with a service binding, `yarn add hono`, `yarn add -D wrangler`, `wrangler.jsonc`, D1, both migrations, `/api/health`, dev-only `/api` rewrite
+  - Done when: Health route reads D1 locally and on `pages.dev`
+  - Depends on: T0.1
+- [ ] **T0.3 Tokens, fonts and Barrier** (2h)
+  - Build: DESIGN.md tokens, two fonts, Phosphor, `Barrier` in its three states, 404 "Wrong gate"
+  - Done when: 404 matches the mockup at 360px in light and dark
+  - Depends on: T0.1
+- [ ] **T0.4 Security headers** (2h) · RISKY
+  - Build: Post-build CSP hash script and `public/_headers`
+  - Done when: Deployed page shows no CSP errors in the console
+  - Depends on: T0.2, T0.3
+- [ ] **T0.5 WhatsApp spike** (1h) · RISKY
+  - Build: Throwaway page: one GPS reading and one `localStorage` save; send yourself the link
+  - Done when: Result written down for WhatsApp's browser on your phone
+  - Depends on: T0.2
+
+**Demo to record:** A live 404 page with the barrier.
+
+## Slice 1. Create a pass (11h)
+
+Signed links are what everything else trusts.
+
+- [ ] **T1.1 Shared schemas and phone numbers** (2h)
+  - Build: Zod schemas, status rules, convert `0803...`, `+234...` and spaced numbers to `234...`
+  - Done when: Tests cover each format and bad input
+  - Depends on: T0.1
+- [ ] **T1.2 Sign and check tokens** (2h) · RISKY
+  - Build: Token functions and `authorize` from DATA_MODEL.md
+  - Done when: Tests reject a changed id, role, signature and rider version
+  - Depends on: T0.2
+- [ ] **T1.3 Create endpoint** (2h)
+  - Build: `POST /api/cards` with idempotency, PIN, expiry and links
+  - Done when: Same `requestId` twice makes one row
+  - Depends on: T1.1, T1.2
+- [ ] **T1.4 Create form** (3h)
+  - Build: `/new` with Today preselected, windows as large buttons, vendor details remembered, optional fields folded away
+  - Done when: Errors show under fields; a failed send keeps everything
+  - Depends on: T0.3, T1.1
+- [ ] **T1.5 Share panel** (2h)
+  - Build: Send to customer, send to rider, save my link, copy fallback
+  - Done when: Each button opens the right WhatsApp message
+  - Depends on: T1.3, T1.4
+
+**Demo to record:** Fill the form, get a WhatsApp message with a working link.
+
+## Slice 2. Customer confirms (10h)
+
+This decides whether the product works at all.
+
+- [ ] **T2.1 Read and mark seen** (2h) · RISKY
+  - Build: `GET /api/card` with one serializer per role, and `seen`
+  - Done when: Tests show the exact fields each role gets
+  - Depends on: T1.2
+- [ ] **T2.2 Customer pass and states** (3h)
+  - Build: `useCard`, `/c/#`: loading, unavailable, question, window, rider, PIN with "give this only when you receive your parcel"
+  - Done when: Loads without layout jumps; a bad link shows the unavailable screen
+  - Depends on: T2.1, T0.3
+- [ ] **T2.3 One-tap confirm** (2h)
+  - Build: `confirm` endpoint, stamp, barrier lift, reduced motion, "Tell your vendor"
+  - Done when: Survives reload; a stale version gets a conflict notice
+  - Depends on: T2.2
+- [ ] **T2.4 Where should the rider stop?** (3h) · RISKY
+  - Build: Landmark first, gate code behind "Is there a gate or security?", instruction, optional GPS with denied and weak states
+  - Done when: Saves with GPS denied; a second confirm wipes nothing
+  - Depends on: T2.3
+
+**Demo to record:** A customer taps once and the barrier lifts.
+
+## Slice 3. Rider delivers (7h)
+
+Mistakes here leak data or fake a delivery.
+
+- [ ] **T3.1 Rider pass** (3h)
+  - Build: `/r/#` verdicts, gate code or "Where to stop" box for open streets, landmark, map link, call button
+  - Done when: Hidden blocks for missing data; readable outdoors on your phone
+  - Depends on: T2.1, T2.2
+- [ ] **T3.2 Deliver endpoint** (2h) · RISKY
+  - Build: `deliver` with the two atomic updates
+  - Done when: Wrong sixth try is locked; 20 parallel guesses check at most 5
+  - Depends on: T2.1
+- [ ] **T3.3 PIN entry** (2h)
+  - Build: Number keypad, tries left, locked, "not yet recorded", stamp
+  - Done when: Offline never shows success
+  - Depends on: T3.1, T3.2
+
+**Demo to record:** The full loop: create, confirm, GO, PIN, DELIVERED.
+
+## Slice 4. Vendor controls (11h)
+
+Many actions, familiar work.
+
+- [ ] **T4.1 Vendor pass** (2h)
+  - Build: `/v/#` status, opened or not, details, share again
+  - Done when: All five statuses render from seed data
+  - Depends on: T2.1
+- [ ] **T4.2 Rider add and swap** (2h) · RISKY
+  - Build: Endpoint and form
+  - Done when: Old rider link stops working
+  - Depends on: T4.1
+- [ ] **T4.3 Customer asks for a new time** (2h)
+  - Build: Endpoint and form
+  - Done when: Rider sees DO NOT LEAVE
+  - Depends on: T2.3
+- [ ] **T4.4 Approve, decline, change window** (3h)
+  - Build: Three endpoints, expiry recomputed, reschedule fields cleared
+  - Done when: Statuses follow the table in DATA_MODEL.md
+  - Depends on: T4.1, T4.3
+- [ ] **T4.5 Cancel, delete, no-PIN delivery** (2h)
+  - Build: Endpoints and confirm dialogs
+  - Done when: Delivery without PIN needs a reason and is labelled
+  - Depends on: T4.1
+
+**Demo to record:** A reschedule stops the rider, and the vendor approves it.
+
+## Slice 5. Gate logbook (3h)
+
+Low risk.
+
+- [ ] **T5.1 Saved passes** (1h)
+  - Build: Safe `localStorage` wrapper for vendor links
+  - Done when: Blocked storage does not break the app
+  - Depends on: T1.5
+- [ ] **T5.2 Logbook screen** (2h)
+  - Build: `/v/` rows with badges, empty state, remove unavailable
+  - Done when: Ten passes load, reschedules first
+  - Depends on: T5.1, T4.1
+
+**Demo to record:** A day's deliveries on one screen.
+
+## Slice 6. Front gate (12h)
+
+What strangers see.
+
+- [ ] **T6.1 Landing page** (3h)
+  - Build: Working pass that prints a typed name, one button, three short plain lines
+  - Done when: Makes sense without JavaScript
+  - Depends on: T0.3
+- [ ] **T6.2 Privacy and opt-in** (2h)
+  - Build: `/privacy` (include the 7-day database history), unticked box, withdraw endpoint
+  - Done when: Opt-in row survives card deletion; withdrawal removes it
+  - Depends on: T1.4
+- [ ] **T6.3 Previews and growth prompt** (2h)
+  - Build: Favicon, preview image, metadata, prompt and `growth` event
+  - Done when: WhatsApp preview shows no personal details
+  - Depends on: T2.2
+- [ ] **T6.4 SEO basics** (2h)
+  - Build: `SITE_URL`, titles, descriptions, canonical URLs, `sitemap.ts`, `robots.ts`, structured data, `noindex` on card pages
+  - Done when: Sitemap lists only public pages; card pages are `noindex`
+  - Depends on: T6.1, T6.2
+- [ ] **T6.5 Two guide pages** (3h)
+  - Build: Plain guides, such as what to send your dispatch rider, and how to cut failed deliveries in Lagos, each linking to `/new`
+  - Done when: Each answers one real question in your own words
+  - Depends on: T6.4
+
+**Demo to record:** The landing pass printing a name.
+
+## Slice 7. Night shift (12h)
+
+Required before you publish.
+
+- [ ] **T7.1 Network states** (3h)
+  - Build: Offline, slow, rate limited, server down, window passed
+  - Done when: Each can be triggered and looks designed
+  - Depends on: T4.5
+- [ ] **T7.2 Limits, purge and counts** (3h) · RISKY
+  - Build: Rate-limit binding, hourly cron, daily counts
+  - Done when: Expired cards are deleted; counts hold no personal data
+  - Depends on: T3.2
+- [ ] **T7.3 Accessibility and weight** (2h)
+  - Build: Axe checks, keyboard, screen reader pass, bundle size
+  - Done when: No serious axe errors; first-load JavaScript under 150 KB
+  - Depends on: T6.1
+- [ ] **T7.4 End-to-end and release** (3h)
+  - Build: One Playwright flow, DATA_MODEL security list, production secret, remote migrations
+  - Done when: Every security case passes on the deployed site
+  - Depends on: T7.1, T7.2, T7.3
+- [ ] **T7.5 Tell search engines** (1h)
+  - Build: Verify the site in Google Search Console and Bing Webmaster Tools, submit the sitemap
+  - Done when: Sitemap accepted and the home page requested for indexing
+  - Depends on: T7.4
+
+**Demo to record:** Offline and error screens, then the public launch.
+
+## If you run short of time
+
+Cut in this order: printing animation (T6.1), weak-GPS message (T2.4), dark mode, preview image (T6.3), logbook badges (T5.2). **Never cut** T1.2, T2.1, T3.2, T7.2 or the privacy page.

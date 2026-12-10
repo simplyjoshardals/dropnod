@@ -1,0 +1,199 @@
+# ARCHITECTURE.md: DropNod
+
+*Drafted 9 December 2026. Read with REQUIREMENTS.md.*
+
+## 1. Overview
+
+**Cloudflare Pages serves the site at `*.pages.dev`; one small private Worker does the back-end work:**
+
+- **Static pages:** a Next.js static export (landing, create, vendor, buyer, rider, privacy).
+- **A small API:** Hono routes under `/api/*` in a separate Worker. A one-file Pages Function forwards `/api/*` to it through a service binding, so there is one address and no CORS. Pages cannot run Cron Triggers or rate-limiting bindings, which is why the Worker exists.
+- **D1 database:** cards, the opt-in contact list and anonymous daily counts.
+- **Cron Trigger:** deletes expired cards.
+
+**Why not server-rendered Next.js?** The free Worker allows 10 ms of CPU per request and a 3 MB compressed bundle. Rendering React on the server risks both. Static files plus a tiny API stays well clear.
+
+```mermaid
+flowchart LR
+  subgraph Phone["Browser (vendor, buyer, rider)"]
+    P[Static Next.js page]
+    L[(localStorage: today's vendor cards)]
+  end
+  subgraph CF["Cloudflare"]
+    A[Static assets]
+    W[Worker API: Hono]
+    D[(D1)]
+    C[Cron Trigger]
+  end
+  A -->|HTML, JS, CSS| P
+  P <-->|JSON + token header| W
+  P <--> L
+  W <--> D
+  C -->|purge expired| D
+  P -.wa.me link.-> WA[WhatsApp]
+  P -.map link.-> M[Google Maps]
+```
+
+### Link format
+
+`/c/#<token>`, and likewise `/v/` and `/r/`.
+
+The part after `#` is never sent to the server when the page loads. So tokens stay out of page request logs, link-preview bots see only a generic preview, and one static page serves every card. The page sends the token to the API in a header.
+
+**Token:** `cardId.role.signature`, signed with HMAC using a server secret. The rider's signature also covers a `riderVersion` number.
+
+- No tokens are stored, and the vendor page can always rebuild the buyer and rider links.
+- Swapping the rider bumps `riderVersion`, which kills the old link.
+- Deleting the card kills all three.
+
+## 2. Key data flows
+
+### A. Vendor creates a card
+1. **Browser:** vendor fills the form; the page validates it and generates a request ID.
+2. **Server:** Worker rate-limits, validates again, and inserts the card and delivery PIN. A repeated request ID returns the same card, so retries on bad data don't duplicate it.
+3. **Server:** returns the three links.
+4. **Browser:** saves the vendor link in `localStorage`; shows "Send to buyer", "Send to rider" and "Save my link".
+5. **Third party:** WhatsApp opens with a prefilled message.
+
+### B. Buyer responds
+1. **Browser:** opens `/c/#token`, shows a skeleton, calls `GET /api/card`.
+2. **Server:** verifies the signature and returns only buyer-visible fields.
+3. **Browser:** buyer confirms or asks to reschedule; adds landmark and gate code; may allow one GPS reading.
+4. **Server:** validates and checks the card version, then saves.
+5. **Browser:** shows "Send Update to Vendor on WhatsApp".
+
+The prefilled message holds only the buyer's name, item and new status. It never contains the vendor link, which the buyer must not have.
+
+### C. Rider delivers
+1. **Browser:** opens `/r/#token`; fetches status, address, gate code and pin.
+2. **Third party:** taps the map link, which opens Google Maps.
+3. **Browser:** buyer gives the 4-digit PIN; rider enters it.
+4. **Server:** in one atomic update, checks the attempt count, compares the PIN and marks `DELIVERED`.
+5. **Browser:** shows success. Without a connection, it says the delivery is **not yet recorded** and offers retry.
+
+Pages refetch when they regain focus and have a refresh button. No realtime connection or polling.
+
+## 3. Tech decisions
+
+| Choice | Recommendation | Alternatives | Why | Change my mind if |
+|---|---|---|---|---|
+| Frontend | Next.js App Router, static export, Tailwind | Next.js SSR via vinext or OpenNext; Vite + React | You know it; good for SEO; no render CPU | You need per-card server rendering |
+| Hosting | Pages for the site + a private Worker | Workers with static assets (one deploy, `workers.dev` address) | Gives the `pages.dev` address and keeps cron and rate limits | You buy a domain and want one deploy |
+| API | Hono | Plain `fetch` handler | Small, typed routing | Routes stay under about 5 and you'd rather skip a dependency |
+| Database | D1 | Supabase Postgres | Same platform; no weekly-inactivity pause | You need Postgres features or built-in auth |
+| Access control | Signed capability links | Supabase Auth, OTP login | No sign-up, no paid SMS | Paid vendor accounts arrive |
+| Validation | Zod, shared by page and API | Hand-written checks | One source of types and rules | Bundle budget is exceeded |
+| State | React state; `localStorage` for the vendor list | TanStack Query, Zustand | Very little shared state | Fetching and caching get messy |
+| Files | None | R2 | No photos in v1 | Photo proof returns |
+| Tests | Vitest for rules and API; one Playwright flow | Manual only | Tokens, PIN and field filtering must be right | n/a |
+
+**Cloudflare's current advice for server-rendered Next.js is vinext**, a newer reimplementation on Vite. A static export avoids depending on it.
+
+## 4. Third-party services and cost
+
+| Service | Free limit | At the limit | Privacy or billing catch |
+|---|---|---|---|
+| Workers | 100,000 API requests/day, 10 ms CPU | Requests fail | Logs must never include tokens or bodies |
+| Static assets | Free and unlimited requests | n/a | None expected |
+| D1 | 5M rows read and 100k written/day; 500 MB per database | Queries error until midnight UTC | Time Travel can restore data for 7 days on Free |
+| Cron Triggers | 5 per account | Cannot add more | One is enough |
+| WhatsApp `wa.me` | No fee | n/a | Message text goes through WhatsApp |
+| Google Maps link | No key or fee for a plain link | n/a | Location reaches Google when the rider taps |
+| `.xyz` domain (optional) | **Not free** | Lapses if not renewed | Check the renewal price, not only year one |
+
+**The Time Travel catch matters:** a card deleted at 72 hours may still be recoverable from database history for 7 more days. Say so in the privacy notice.
+
+**Verify before building:** these limits, Cloudflare's terms for commercial use, and whether the Workers rate-limiting binding is available on Free.
+
+## 5. Failure modes
+
+| Failure | Handling |
+|---|---|
+| Slow or dropped network | Keep form input, show retry, make create idempotent |
+| API or D1 down or over limit | Clear message with a phone or WhatsApp fallback; never show false success |
+| Bad input | Validate on server; field-level errors |
+| Two people update at once | Card version number; reject stale writes and reload |
+| Expired, deleted or bad link | One "card no longer available" screen |
+| GPS denied or inaccurate | Typed landmark is the main field; pin is optional |
+| In-app browser clears storage | "Save my link" message; offer "open in browser" |
+| PIN guessing | Lock after 5 wrong attempts |
+| Spam card creation | Rate limit; add Turnstile only if abused |
+| Cron misses a run | Next run deletes everything overdue; API refuses expired cards anyway |
+
+## 6. Security boundaries
+
+| Action | Vendor | Buyer | Rider |
+|---|---|---|---|
+| View address, gate code, pin | Yes | Yes | Yes, current rider only |
+| View delivery PIN | No (not displayed) | Yes | **Never** |
+| Edit window, rider, cancel | Yes | No | No |
+| Confirm, request reschedule, add location | No | Yes | No |
+| Mark delivered | Without PIN, with reason | No | With PIN |
+
+- **Everything is enforced in the Worker.** Hiding a button is not security.
+- **Secrets:** the signing key is a Worker secret, never in the repo or a `NEXT_PUBLIC_` variable.
+- **Headers:** `no-referrer`, a strict Content Security Policy, `no-store` on API responses, `noindex` on card pages.
+- **No analytics scripts on card pages.**
+- **Known limit:** anyone holding a link has that role. A forwarded buyer link exposes the PIN. A vendor can build the buyer link, so the PIN is not proof against the vendor.
+
+## 7. Project structure
+
+```
+app/                  # pages: /, /new, /v, /c, /r, /privacy
+components/           # shared UI
+lib/client/           # API client, localStorage, wa.me builders
+shared/               # Zod schemas, types, status rules
+worker/
+  index.ts            # entry: fetch + scheduled
+  routes/             # one file per role
+  lib/                # tokens, PIN, rate limit, counts
+  db/                 # queries
+functions/api/        # forwards /api/* to the Worker
+migrations/           # D1 SQL
+tests/                # Vitest
+docs/                 # these planning documents
+public/               # static files and _headers
+wrangler.jsonc
+```
+
+Status rules live in `shared/` as pure functions, so they are easy to test.
+
+### Learning from launch without interviews
+Count, by day and with no personal data: cards created, buyer pages opened, buyer responses, deliveries, and growth-prompt clicks. Add a "Tell me what broke" link to your X profile.
+
+## 8. Decisions to postpone
+
+- Vendor accounts, OTP and the paid tier
+- Rider book and analytics dashboard
+- Offline support and PWA install
+- Photo storage, payments, automatic notifications
+- Turnstile
+- Custom domain, until people find the product useful on `pages.dev`
+
+## 9. Frontend architecture
+
+| Concern | Decision | Why |
+|---|---|---|
+| Server and client components | Pages and static text are server components rendered at build; card screens and forms are client components | Smallest JavaScript |
+| UI state | React state and one `useCard(token)` hook (fetch, refetch on focus, actions). No global store | Three screens share one shape |
+| Data and caching | Typed `fetch` client with a 10s timeout; no cached card data on the device | Private, and never silently stale |
+| Forms | Native forms with the shared Zod schemas; try `zod/mini` | No form library needed |
+| UI libraries | `@phosphor-icons/react` only; native `<dialog>`; own components | Distinct look, small bundle |
+| Tests | Vitest + Testing Library; one Playwright flow with `@axe-core/playwright` | Free and enough |
+
+Install with Yarn 4 (`nodeLinker: node-modules`). Next.js 16 and Tailwind 4. Static export does not support `cacheComponents` or `partialPrefetching`, so both stay off. Import only the icons used.
+
+**CSP:** a static export contains inline scripts and cannot use per-request nonces. After `next build`, a small script hashes them and writes a CSP `<meta>` tag into each HTML file. Put `frame-ancestors`, `no-referrer` and other headers in `public/_headers`.
+
+**Local development:** apply `output: 'export'` only to production builds. In development, rewrite `/api/*` to `wrangler dev` on port 8787. Check the built site with `wrangler dev` before each deploy.
+
+**Verify:** that the forwarded request keeps the visitor's IP for rate limiting, `zod/mini`, the Phosphor import style for your Next.js version, and that request logs redact the `Authorization` header.
+
+## 10. Hosting setup and SEO
+
+- **Two deploys, API first:** the Worker (`wrangler.jsonc`: D1, cron, rate limit, `workers_dev: false`), then Pages (service binding `API`).
+- **Name:** `dropnod.pages.dev` is only yours if the project name is free; claim it in T0.2.
+- **Indexed:** `/`, `/new`, guide pages and `/privacy`. **Never indexed:** `/v/`, `/c/`, `/r/`.
+- **Built at export time:** titles, descriptions, canonical URLs, `sitemap.xml`, `robots.txt`, structured data and preview image.
+- **Site address:** keep it in one `SITE_URL` variable, so a later domain is a one-line change.
+- **Moving later:** redirect `pages.dev` to the new domain with 301s. Expect a temporary search dip, and saved logbooks will not carry over.
