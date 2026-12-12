@@ -63,7 +63,7 @@ The riskiest unknowns, tried while changing course is cheap.
   - Done when: Deployed page shows no CSP errors in the console
   - Depends on: T0.2, T0.3
 - [x] **T0.5 WhatsApp spike** (1h) · RISKY
-  - Build: Throwaway page `/spike/`: fragment, `localStorage`, GPS and link-out tests; send yourself the link (see `docs/SPIKE_WHATSAPP.md`). Delete the page after the results are written down
+  - Build: Throwaway page `/spike/`: fragment, `localStorage`, GPS and link-out tests; send yourself the link (see `docs/SPIKE_WHATSAPP.md`).  The page is deleted after the results are written down
   - Done when: Result written down for WhatsApp's browser on your phone
   - Depends on: T0.2
 
@@ -124,7 +124,7 @@ This decides whether the product works at all.
 Mistakes here leak data or fake a delivery.
 
 - [ ] **T3.1 Rider pass** (3h)
-  - Build: `/r/#` verdicts, gate code or "Where to stop" box for open streets, landmark, map link, call button
+  - Build: `/r/#` verdicts, gate code or "Where to stop" box for open streets, landmark, map link, call button that also shows the number as text (`tel:` fails in the iPhone X browser)
   - Done when: Hidden blocks for missing data; readable outdoors on your phone
   - Depends on: T2.1, T2.2
 - [ ] **T3.2 Deliver endpoint** (2h) · RISKY

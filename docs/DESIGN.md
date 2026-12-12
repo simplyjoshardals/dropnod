@@ -150,7 +150,7 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 | Offline | "Network is poor. This may be out of date." |
 | Send failed | "Not sent. Your details are still here. Try again." |
 | Landmark field | "Where should the rider stop?" Hint: "Blue gate after the second speed bump" |
-| GPS denied | "No problem. Type the landmark instead." |
+| GPS denied | "No problem. Type the landmark instead." Shown at once, also when the browser refuses without asking (the X app). Add "Or open this page in your browser" |
 | Unavailable | "This pass is no longer valid. Ask your vendor for a new one." |
 | Wrong PIN | "That PIN is not correct. 3 tries left." |
 | Not recorded | "Not yet recorded. Stay here until it is." |

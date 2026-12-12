@@ -119,7 +119,7 @@ This was a quick search, not a market study. Delivery tracking is not new. The c
 |---|---|---|
 | 1 | Buyers ignore the link or distrust it | Send a clickable mock card through 3 vendors to 15 real buyers; count responses |
 | 2 | Riders won't open links, or lack data | Show 5 riders the mock; watch them find the gate code and enter a PIN |
-| 3 | In-app browser breaks GPS or loses `localStorage` | Test on cheap Android and iPhone from inside WhatsApp: pin, close, reopen, open in Chrome |
+| 3 | In-app browser breaks GPS or loses `localStorage` | Tested 12 Dec 2026 (docs/SPIKE_WHATSAPP.md): WhatsApp links open in the default browser and everything works. The X app browser denies GPS and iPhone's fails `tel:`, so GPS stays optional, the number is shown as text, and vendors save their private link |
 | 4 | Gate access isn't a fixed code (some estates may issue expiring visitor codes or require resident approval) | Ask 5 estate residents how a rider gets in |
 | 5 | Vendors find it slower than plain WhatsApp | Time 3 vendors creating a card, then ask them to use it for a full day |
 

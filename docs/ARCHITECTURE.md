@@ -115,7 +115,7 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 | Two people update at once | Card version number; reject stale writes and reload |
 | Expired, deleted or bad link | One "card no longer available" screen |
 | GPS denied or inaccurate | Typed landmark is the main field; pin is optional |
-| In-app browser clears storage | "Save my link" message; offer "open in browser" |
+| In-app browser (X app) has separate storage and blocks GPS | "Save my link" message after creating a pass; GPS denied message offers "open in your browser" (spike, T0.5) |
 | PIN guessing | Lock after 5 wrong attempts |
 | Spam card creation | Rate limit; add Turnstile only if abused |
 | Cron misses a run | Next run deletes everything overdue; API refuses expired cards anyway |
@@ -141,7 +141,6 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
-app/spike/            # TEMPORARY (T0.5): delete after docs/SPIKE_WHATSAPP.md is filled in
 components/           # shared UI (Barrier.tsx first; server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 lib/client/           # API client, localStorage, wa.me builders
 shared/               # Zod schemas, types, status rules
