@@ -42,8 +42,9 @@
 | Token | Rule |
 |---|---|
 | Type scale (px) | 16 body, 20 lead, 30 window, 40 PIN, 64 question, 72 gate code, 96 verdict |
-| Display font | Big Shoulders Display 800: verdicts, times, codes. Never body text |
+| Display font | Big Shoulders 800 (Google renamed it from "Big Shoulders Display"): verdicts, times, codes. Never body text |
 | Body font | Atkinson Hyperlegible 400 and 700 |
+| Font loading | Self-hosted `.woff2` files in `app/fonts/` through `next/font/local` (latin only; other glyphs, such as some Yoruba diacritics, fall back to the system font) |
 | Spacing | 4, 8, 12, 16, 20, 32, 48. Page padding 20px |
 | Borders | 2px ink for controls, 3px for the gate code box, 2px dashed for tear lines |
 | Elevation | None. Separate with borders and solid blocks |
@@ -187,4 +188,3 @@ An empty gate code never shows as a blank box or a warning.
 
 ## Verify before building
 - Tailwind v4 needs fairly recent browsers (about Chrome 111, Safari 16.4). If older phones matter, use v3.4.
-- The `next/font/google` name for Big Shoulders (it may be `Big_Shoulders` or `Big_Shoulders_Display`).

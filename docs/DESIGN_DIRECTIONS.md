@@ -50,7 +50,7 @@ All three come from things people in Lagos already recognise. Copy is standard E
 | Personality | Security desk: clear and official | Personal, packed by a real vendor | Loud, public, hard to miss |
 | Light colours | `#F2F1EC` `#121212` `#0A5A33` `#A30F16` | `#141414` `#F1E3B8` `#FFFFFF` | `#EEE9DC` `#10234F` `#8F1414` |
 | Dark mode | Night gate: dark ground, reflective stripes | Same; it is already dark | Navy wall, cream paint |
-| Type | Big Shoulders Display + Atkinson Hyperlegible | Permanent Marker + Atkinson Hyperlegible | Alfa Slab One + Archivo |
+| Type | Big Shoulders + Atkinson Hyperlegible | Permanent Marker + Atkinson Hyperlegible | Alfa Slab One + Archivo |
 | Density | Low | Low to medium | Low |
 | Signature moment | The barrier lifts when the customer confirms | A new tape strip is stuck on at each step | The notice is repainted when the time changes |
 | Weakness | Barrier graphic takes vertical space | Marker type is harder to read in sunlight | Can read as a warning or a scolding |

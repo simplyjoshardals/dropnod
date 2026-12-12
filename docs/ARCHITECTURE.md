@@ -140,6 +140,7 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
+app/fonts/            # self-hosted font files and licences
 components/           # shared UI
 lib/client/           # API client, localStorage, wa.me builders
 shared/               # Zod schemas, types, status rules
@@ -180,6 +181,7 @@ Count, by day and with no personal data: cards created, buyer pages opened, buye
 | Data and caching | Typed `fetch` client with a 10s timeout; no cached card data on the device | Private, and never silently stale |
 | Forms | Native forms with the shared Zod schemas; try `zod/mini` | No form library needed |
 | UI libraries | `@phosphor-icons/react` only; native `<dialog>`; own components | Distinct look, small bundle |
+| Fonts | `next/font/local` with files in `app/fonts/` | No Google request, and the build works offline |
 | Tests | Vitest + Testing Library; one Playwright flow with `@axe-core/playwright` | Free and enough |
 
 Install with Yarn 4 (`nodeLinker: node-modules`). Next.js 16 and Tailwind 4. Static export does not support `cacheComponents` or `partialPrefetching`, so both stay off. Import only the icons used.

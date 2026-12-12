@@ -55,7 +55,7 @@ The riskiest unknowns, tried while changing course is cheap.
   - Done when: Health route reads D1 locally and on `pages.dev`
   - Depends on: T0.1
 - [ ] **T0.3 Tokens, fonts and Barrier** (2h)
-  - Build: DESIGN.md tokens, two fonts, Phosphor, `Barrier` in its three states, 404 "Wrong gate"
+  - Build: DESIGN.md tokens, two self-hosted fonts, Phosphor, `Barrier` in its three states, 404 "Wrong gate"
   - Done when: 404 matches the mockup at 360px in light and dark
   - Depends on: T0.1
 - [ ] **T0.4 Security headers** (2h) · RISKY

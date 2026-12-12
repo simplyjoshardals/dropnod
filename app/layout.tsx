@@ -1,6 +1,24 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import "./globals.css";
+
+// Self-hosted: no request to Google, and the build works offline.
+const shoulders = localFont({
+  src: "./fonts/big-shoulders-latin-800-normal.woff2",
+  weight: "800",
+  variable: "--font-shoulders",
+  display: "swap",
+});
+
+const atkinson = localFont({
+  src: [
+    { path: "./fonts/atkinson-hyperlegible-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/atkinson-hyperlegible-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-atkinson",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "DropNod",
@@ -8,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${shoulders.variable} ${atkinson.variable}`}>
       <body>{children}</body>
     </html>
   );

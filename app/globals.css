@@ -1,1 +1,70 @@
 @import "tailwindcss";
+
+/* Tokens from docs/DESIGN.md. Light first; dark follows the phone's setting (a gate at night). */
+:root {
+  color-scheme: light dark;
+  --ground: #f2f1ec;
+  --paper: #ffffff;
+  --ink: #121212;
+  --ink-soft: #3d3d39;
+  --go: #0a5a33;
+  --on-go: #ffffff;
+  --wait: #ffc400;
+  --on-wait: #121212;
+  --stop: #a30f16;
+  --on-stop: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #121412;
+    --paper: #1c1f1c;
+    --ink: #f2f1ec;
+    --ink-soft: #c9c8c0;
+    --go: #5be38a;
+    --on-go: #06210f;
+    --wait: #ffd23f;
+    --on-wait: #121212;
+    --stop: #ff9c94;
+    --on-stop: #2a0505;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-go: var(--go);
+  --color-on-go: var(--on-go);
+  --color-wait: var(--wait);
+  --color-on-wait: var(--on-wait);
+  --color-stop: var(--stop);
+  --color-on-stop: var(--on-stop);
+
+  --font-display: var(--font-shoulders), "Arial Narrow", sans-serif;
+  --font-body: var(--font-atkinson), system-ui, sans-serif;
+
+  --radius-control: 8px;
+  --radius-pass: 10px;
+
+  /* Type scale from DESIGN.md: body 16 is Tailwind's text-base. */
+  --text-lead: 20px;
+  --text-window: 30px;
+  --text-pin: 40px;
+  --text-question: 64px;
+  --text-code: 72px;
+  --text-verdict: 96px;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
