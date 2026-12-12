@@ -69,6 +69,10 @@
 
 Decorative (`aria-hidden`). The state is always also written in words.
 
+Implementation (`components/Barrier.tsx`): fixed 112px height so nothing shifts; ink post plus a striped arm (red `#a30f16` and white, the same in light and dark); arm pivots at its left end; `lifting` and `up` both end at -9°; 600ms ease transition, switched off under `prefers-reduced-motion`. The arm bleeds to the right screen edge.
+
+**Phosphor in server components:** import from `@phosphor-icons/react/dist/ssr` (the main entry needs a client context). Always import the `Icon`-suffixed names (`HouseIcon`, `WarningIcon`); the plain names are deprecated. Always pass `aria-hidden`.
+
 ### Verdicts
 
 | Card state | Customer sees | Rider sees | Colour |
@@ -121,7 +125,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | `/c/#` | Question, window, vendor, rider, two buttons, then location details, PIN, "Tell your vendor" | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
 | `/r/#` | Verdict, gate code, landmark, map, call, PIN entry | no rider details needed, no address, open street (no gate code: landmark takes the big box), wrong PIN, locked, not yet recorded |
 | `/privacy` | Plain text | default |
-| 404 | Barrier down, "Wrong gate" | default |
+| 404 | Stop-colour verdict block "WRONG GATE", barrier down, plain explanation, 56px "Go to DropNod home" button. `noindex` | default |
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 

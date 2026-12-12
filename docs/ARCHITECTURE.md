@@ -141,7 +141,7 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
-components/           # shared UI
+components/           # shared UI (Barrier.tsx first; server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 lib/client/           # API client, localStorage, wa.me builders
 shared/               # Zod schemas, types, status rules
 worker/
