@@ -33,7 +33,7 @@ erDiagram
 
 ## 2. Schema
 
-All times are Unix seconds in UTC. The UI shows Africa/Lagos time. Phone numbers are stored as `234XXXXXXXXXX`.
+All times are Unix seconds in UTC. The UI shows Africa/Lagos time. Phone numbers are stored as `234XXXXXXXXXX`. `normalizePhone` in `shared/phone.ts` accepts Nigerian mobile numbers only (`234` then 7, 8 or 9, then 0 or 1, then eight digits), typed as `0803 123 4567`, `+234 803 123 4567`, `+2340803...` or without the leading 0. Landlines and other countries are rejected.
 
 ```sql
 -- migrations/0001_cards.sql
@@ -118,7 +118,7 @@ CREATE TABLE daily_counts (
 | Any open status | Mark delivered without PIN | Vendor | Delivered |
 | Any open status | Cancel | Vendor | Cancelled |
 
-Delivered and Cancelled are final.
+Delivered and Cancelled are final. The table is code in `shared/status.ts` (`nextStatus`, `canAct`), and the Worker must use it rather than repeat the rules in SQL.
 
 ## 3. Access rules
 

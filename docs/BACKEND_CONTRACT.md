@@ -37,6 +37,8 @@
 
 `confirm` replaces only the location fields it is sent, so the one-tap confirm never wipes saved details. Use `COALESCE(?n, column)` in that update.
 
+**Validation:** every body above has a Zod schema in `shared/schemas.ts`, used by both the Worker and the forms. An empty optional text box counts as not sent. Rider name and number come together or not at all. `lat` and `lng` come together. `INVALID_INPUT` carries `fields` from `fieldErrors()`, one plain-words message per field. Phone fields accept any common way of typing a Nigerian mobile number and arrive normalised.
+
 ## 3. Response shapes
 
 ```ts
@@ -112,7 +114,7 @@ interface ApiError {
 
 ## 5. Server rules
 
-- A window must end in the future and start no more than 14 days ahead.
+- A window must end in the future and start no more than 14 days ahead (`checkWindowStart` in `shared/windows.ts`; `ENDED` or `TOO_FAR`).
 - Any window change sets `expires_at` again (including the 21-day cap).
 - Changing or approving a window clears `reschedule_start` and `reschedule_note`.
 

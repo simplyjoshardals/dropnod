@@ -143,7 +143,7 @@ app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
 components/           # shared UI (Barrier.tsx first; server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 lib/client/           # API client, localStorage, wa.me builders
-shared/               # Zod schemas, types, status rules
+shared/               # used by page and Worker: schemas.ts (Zod request bodies), phone.ts, status.ts (status rules), windows.ts (window and expiry rules)
 worker/
   index.ts            # entry: fetch + scheduled
   wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
@@ -180,7 +180,7 @@ Count, by day and with no personal data: cards created, buyer pages opened, buye
 | Server and client components | Pages and static text are server components rendered at build; card screens and forms are client components | Smallest JavaScript |
 | UI state | React state and one `useCard(token)` hook (fetch, refetch on focus, actions). No global store | Three screens share one shape |
 | Data and caching | Typed `fetch` client with a 10s timeout; no cached card data on the device | Private, and never silently stale |
-| Forms | Native forms with the shared Zod schemas; try `zod/mini` | No form library needed |
+| Forms | Native forms with the shared Zod schemas; full `zod` for now, switch to `zod/mini` in T1.4 if the page bundle is too big | No form library needed |
 | UI libraries | `@phosphor-icons/react` only; native `<dialog>`; own components | Distinct look, small bundle |
 | Fonts | `next/font/local` with files in `app/fonts/` | No Google request, and the build works offline |
 | Tests | Vitest + Testing Library; one Playwright flow with `@axe-core/playwright` | Free and enough |

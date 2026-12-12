@@ -73,8 +73,8 @@ The riskiest unknowns, tried while changing course is cheap.
 
 Signed links are what everything else trusts.
 
-- [ ] **T1.1 Shared schemas and phone numbers** (2h)
-  - Build: Zod schemas, status rules, convert `0803...`, `+234...` and spaced numbers to `234...`
+- [x] **T1.1 Shared schemas and phone numbers** (2h)
+  - Build: Zod schemas, status rules, window and expiry rules, convert `0803...`, `+234...` and spaced numbers to `234...` (Nigerian mobiles only)
   - Done when: Tests cover each format and bad input
   - Depends on: T0.1
 - [ ] **T1.2 Sign and check tokens** (2h) · RISKY
