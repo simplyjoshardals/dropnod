@@ -54,16 +54,16 @@ The riskiest unknowns, tried while changing course is cheap.
   - Build: Pages project and private Worker with a service binding, `yarn add hono`, `yarn add -D wrangler`, `wrangler.jsonc` and `worker/wrangler.jsonc`, D1, both migrations, `/api/health`, dev-only `/api` rewrite
   - Done when: Health route reads D1 locally and on `pages.dev`
   - Depends on: T0.1
-- [ ] **T0.3 Tokens, fonts and Barrier** (2h)
+- [x] **T0.3 Tokens, fonts and Barrier** (2h)
   - Build: DESIGN.md tokens, two self-hosted fonts, Phosphor, `Barrier` in its three states, 404 "Wrong gate"
   - Done when: 404 matches the mockup at 360px in light and dark
   - Depends on: T0.1
-- [ ] **T0.4 Security headers** (2h) · RISKY
-  - Build: Post-build CSP hash script and `public/_headers`
+- [x] **T0.4 Security headers** (2h) · RISKY
+  - Build: Post-build CSP hash script (`scripts/csp.mjs`) that fills the CSP header in `public/_headers`
   - Done when: Deployed page shows no CSP errors in the console
   - Depends on: T0.2, T0.3
-- [ ] **T0.5 WhatsApp spike** (1h) · RISKY
-  - Build: Throwaway page: one GPS reading and one `localStorage` save; send yourself the link
+- [x] **T0.5 WhatsApp spike** (1h) · RISKY
+  - Build: Throwaway page `/spike/`: fragment, `localStorage`, GPS and link-out tests; send yourself the link (see `docs/SPIKE_WHATSAPP.md`). Delete the page after the results are written down
   - Done when: Result written down for WhatsApp's browser on your phone
   - Depends on: T0.2
 

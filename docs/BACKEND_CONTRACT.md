@@ -7,7 +7,7 @@
 | Gap the design exposed | Change | Where |
 |---|---|---|
 | Customer could not tell who was sending | New required `vendor_name` | DATA_MODEL, REQUIREMENTS |
-| Static Next.js pages use inline scripts, which a strict CSP blocks | Add script hashes at build time | ARCHITECTURE |
+| Static Next.js pages use inline scripts, which a strict CSP blocks | Add script hashes at build time, as a header in `_headers` | ARCHITECTURE |
 | Local development with a static export | Rewrite `/api` only in development | ARCHITECTURE |
 | Window changes affect expiry | Recompute `expires_at`, clear reschedule fields | This file |
 

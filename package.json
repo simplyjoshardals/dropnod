@@ -5,12 +5,12 @@
   "scripts": {
     "dev": "next dev",
     "dev:api": "wrangler dev -c worker/wrangler.jsonc --port 8787",
-    "build": "next build",
+    "build": "next build && node scripts/csp.mjs out",
     "preview": "next build && wrangler pages dev",
     "db:migrate:local": "wrangler d1 migrations apply dropnod --local -c worker/wrangler.jsonc",
     "db:migrate:remote": "wrangler d1 migrations apply dropnod --remote -c worker/wrangler.jsonc",
     "deploy:api": "wrangler deploy -c worker/wrangler.jsonc",
-    "deploy:site": "next build && wrangler pages deploy --branch main",
+    "deploy:site": "yarn build && wrangler pages deploy --branch main",
     "lint": "eslint",
     "typecheck": "wrangler types worker/worker-configuration.d.ts -c worker/wrangler.jsonc && tsc --noEmit && tsc -p worker",
     "test": "vitest run"
