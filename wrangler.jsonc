@@ -1,0 +1,8 @@
+{
+  // Cloudflare Pages project: the static site plus functions/.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dropnod",
+  "pages_build_output_dir": "./out",
+  "compatibility_date": "2026-12-01",
+  "services": [{ "binding": "API", "service": "dropnod-api" }]
+}

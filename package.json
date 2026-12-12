@@ -4,12 +4,19 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:api": "wrangler dev -c worker/wrangler.jsonc --port 8787",
     "build": "next build",
+    "preview": "next build && wrangler pages dev",
+    "db:migrate:local": "wrangler d1 migrations apply dropnod --local -c worker/wrangler.jsonc",
+    "db:migrate:remote": "wrangler d1 migrations apply dropnod --remote -c worker/wrangler.jsonc",
+    "deploy:api": "wrangler deploy -c worker/wrangler.jsonc",
+    "deploy:site": "next build && wrangler pages deploy --branch main",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "wrangler types worker/worker-configuration.d.ts -c worker/wrangler.jsonc && tsc --noEmit && tsc -p worker",
     "test": "vitest run"
   },
   "dependencies": {
+    "hono": "^5",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -24,10 +31,11 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vite": "^8",
-    "vitest": "^5"
+    "vitest": "^5",
+    "wrangler": "^4"
   },
   "packageManager": "yarn@4.12.0",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.19.0"
   }
 }

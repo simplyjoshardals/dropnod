@@ -50,8 +50,8 @@ The riskiest unknowns, tried while changing course is cheap.
   - Build: `yarn create next-app dropnod` (TypeScript, Tailwind, App Router, no `src/`), static export for builds, `cacheComponents` and `partialPrefetching` removed, Yarn `node-modules` linker, Vitest, folders from ARCHITECTURE.md, Git, `.dev.vars` ignored
   - Done when: `yarn build` writes `out/`; `yarn typecheck`, `yarn lint` and `yarn test` pass
   - Depends on: none
-- [ ] **T0.2 Worker and D1** (2h) · RISKY
-  - Build: Pages project and private Worker with a service binding, `yarn add hono`, `yarn add -D wrangler`, `wrangler.jsonc`, D1, both migrations, `/api/health`, dev-only `/api` rewrite
+- [x] **T0.2 Worker and D1** (2h) · RISKY
+  - Build: Pages project and private Worker with a service binding, `yarn add hono`, `yarn add -D wrangler`, `wrangler.jsonc` and `worker/wrangler.jsonc`, D1, both migrations, `/api/health`, dev-only `/api` rewrite
   - Done when: Health route reads D1 locally and on `pages.dev`
   - Depends on: T0.1
 - [ ] **T0.3 Tokens, fonts and Barrier** (2h)

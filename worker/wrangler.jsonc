@@ -1,0 +1,18 @@
+{
+  // Private API Worker. Only the Pages project can reach it, through a service binding.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "dropnod-api",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dropnod",
+      // Paste the id printed by `yarn wrangler d1 create dropnod`. It is not a secret.
+      "database_id": "41200bd4-2e4c-408b-b914-a4d4bdd69724",
+      "migrations_dir": "../migrations"
+    }
+  ]
+}

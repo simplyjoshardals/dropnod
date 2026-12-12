@@ -246,12 +246,12 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 
 ## 6. Migrations and seed data
 
-**Setup you must do** (yarn; first run `yarn add -D wrangler`)
-1. `yarn wrangler d1 create delivery-card`
-2. Add the D1 binding `DB` to `wrangler.jsonc`.
-3. `yarn wrangler secret put TOKEN_SECRET` (32 random bytes). For local work, put it in `.dev.vars` and keep that file out of Git.
-4. Add the cron trigger `0 * * * *`.
-5. `yarn wrangler d1 migrations apply delivery-card --local`, then `--remote`.
+**Setup you must do** (the database is `dropnod`)
+1. `yarn wrangler login`, then `yarn wrangler d1 create dropnod` (T0.2).
+2. Paste the printed id into the `DB` binding in `worker/wrangler.jsonc`.
+3. `yarn db:migrate:local`, then `yarn db:migrate:remote`.
+4. In T1.2: `yarn wrangler secret put TOKEN_SECRET -c worker/wrangler.jsonc` (32 random bytes). For local work, put it in `worker/.dev.vars`, which Git ignores.
+5. In T7.2: add the cron trigger `0 * * * *`.
 
 **Seed (local only)**
 
