@@ -77,8 +77,8 @@ Signed links are what everything else trusts.
   - Build: Zod schemas, status rules, window and expiry rules, convert `0803...`, `+234...` and spaced numbers to `234...` (Nigerian mobiles only)
   - Done when: Tests cover each format and bad input
   - Depends on: T0.1
-- [ ] **T1.2 Sign and check tokens** (2h) · RISKY
-  - Build: Token functions and `authorize` from DATA_MODEL.md
+- [x] **T1.2 Sign and check tokens** (2h) · RISKY
+  - Build: `worker/lib/tokens.ts` (sign, verify, `authorize`; rider version inside the token), `yarn seed:links`, tests against a real SQLite copy of the schema. Needs `TOKEN_SECRET` in `worker/.dev.vars`
   - Done when: Tests reject a changed id, role, signature and rider version
   - Depends on: T0.2
 - [ ] **T1.3 Create endpoint** (2h)

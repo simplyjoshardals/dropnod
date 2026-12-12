@@ -40,10 +40,12 @@ flowchart LR
 
 The part after `#` is never sent to the server when the page loads. So tokens stay out of page request logs, link-preview bots see only a generic preview, and one static page serves every card. The page sends the token to the API in a header.
 
-**Token:** `cardId.role.signature`, signed with HMAC using a server secret. The rider's signature also covers a `riderVersion` number.
+**Token:** `cardId.role.signature`, signed with HMAC-SHA256 using the server secret `TOKEN_SECRET`. The role part is `v`, `c`, or `r` plus the rider version (`r2`), and it is inside the signed text. So the signature is checked first, with no database read, and forged tokens never cost D1 reads. Only then is the card loaded and the rider version compared. Code: `worker/lib/tokens.ts`.
 
 - No tokens are stored, and the vendor page can always rebuild the buyer and rider links.
-- Swapping the rider bumps `riderVersion`, which kills the old link.
+- Swapping the rider bumps `riderVersion`, which kills the old link. The vendor and customer links are not affected.
+- There is no key rotation in v1: if `TOKEN_SECRET` leaks, every link must be reissued. The `v1|` prefix in the signed text leaves room to add one.
+- If `TOKEN_SECRET` is missing or shorter than 32 characters the Worker answers 503. It never accepts or signs anything.
 - Deleting the card kills all three.
 
 ## 2. Key data flows
@@ -145,6 +147,7 @@ components/           # shared UI (Barrier.tsx first; server components import i
 lib/client/           # API client, localStorage, wa.me builders
 shared/               # used by page and Worker: schemas.ts (Zod request bodies), phone.ts, status.ts (status rules), windows.ts (window and expiry rules)
 worker/
+  env.d.ts            # types the TOKEN_SECRET secret (not in wrangler.jsonc)
   index.ts            # entry: fetch + scheduled
   wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
   routes/             # one file per role

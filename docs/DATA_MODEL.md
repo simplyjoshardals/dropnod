@@ -135,26 +135,26 @@ D1 has no Row Level Security. **The Worker is the only way to the data**, so the
 ```ts
 type Role = 'v' | 'c' | 'r';
 
-// token = cardId.role.signature
-// signature = HMAC-SHA256(secret, `v1|cardId|role|ver`), where ver = rider_version for 'r', else 0
+// token = cardId.roleSegment.signature      roleSegment: 'v' | 'c' | 'r<riderVersion>' (for example 'r2')
+// signature = base64url(HMAC-SHA256(TOKEN_SECRET, `v1|cardId|roleSegment`))
+// Real code: worker/lib/tokens.ts (parseToken, verifyToken, authorize)
 async function authorize(env: Env, token: string) {
-  const [cardId, role, sig, extra] = token.split('.');
-  if (!cardId || !sig || extra !== undefined) return null;
-  if (role !== 'v' && role !== 'c' && role !== 'r') return null;
+  const verified = await verifyToken(env.TOKEN_SECRET, token); // shape + signature, no database
+  if (!verified) return null;
 
   const card = await env.DB
     .prepare('SELECT * FROM cards WHERE id = ?1 AND expires_at > unixepoch()')
-    .bind(cardId)
+    .bind(verified.cardId)
     .first<CardRow>();
   if (!card) return null;
 
-  const ver = role === 'r' ? card.rider_version : 0;
-  const ok = await verifyHmac(env.TOKEN_SECRET, `v1|${cardId}|${role}|${ver}`, sig);
-  return ok ? { card, role: role as Role } : null;
+  // A swapped rider has a higher rider_version, so the old link stops here.
+  if (verified.role === 'r' && card.rider_version !== verified.riderVersion) return null;
+  return { card, role: verified.role };
 }
 ```
 
-`verifyHmac` must use `crypto.subtle.verify`, not `===`. `cardId` is 128 random bits.
+The signature is checked with `crypto.subtle.verify`, never `===`. `newCardId()` makes 128 random bits (22 URL-safe characters). Because the rider version is in the signed token, a forged or edited token is rejected before any database read. Every failure returns the same `null`, so a caller cannot tell a forged token from an expired card.
 
 ### Policy 2: return only listed fields
 
@@ -250,7 +250,7 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 1. `yarn wrangler login`, then `yarn wrangler d1 create dropnod` (T0.2).
 2. Paste the printed id into the `DB` binding in `worker/wrangler.jsonc`.
 3. `yarn db:migrate:local`, then `yarn db:migrate:remote`.
-4. In T1.2: `yarn wrangler secret put TOKEN_SECRET -c worker/wrangler.jsonc` (32 random bytes). For local work, put it in `worker/.dev.vars`, which Git ignores.
+4. In T1.2: make a secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. Locally, put `TOKEN_SECRET=<it>` in `worker/.dev.vars` (Git ignores it). For production use a *different* secret: `yarn wrangler secret put TOKEN_SECRET -c worker/wrangler.jsonc`. Never paste a secret into chat, a commit or a doc.
 5. In T7.2: add the cron trigger `0 * * * *`.
 
 **Seed (local only)**
@@ -274,7 +274,7 @@ UPDATE cards SET buyer_phone='2348000000003', rider_name='Musa', rider_phone='23
 WHERE id='seedConfirmed';
 ```
 
-Add a small `scripts/seed-links.ts` that signs and prints the three links for each seeded ID using your local secret.
+`yarn seed:links` (`scripts/seed-links.mjs`) signs and prints the three links for each seeded ID using the secret in `worker/.dev.vars`. Optional argument: the site URL.
 
 ## 7. Security test cases
 

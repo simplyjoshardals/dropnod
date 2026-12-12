@@ -12,7 +12,8 @@
     "deploy:api": "wrangler deploy -c worker/wrangler.jsonc",
     "deploy:site": "yarn build && wrangler pages deploy --branch main",
     "lint": "eslint",
-    "typecheck": "wrangler types worker/worker-configuration.d.ts -c worker/wrangler.jsonc && tsc --noEmit && tsc -p worker && tsc -p functions",
+    "typecheck": "wrangler types worker/worker-configuration.d.ts -c worker/wrangler.jsonc && tsc --noEmit && tsc -p worker && tsc -p functions && tsc -p tests/worker",
+    "seed:links": "node --no-warnings scripts/seed-links.mjs",
     "test": "vitest run"
   },
   "dependencies": {
