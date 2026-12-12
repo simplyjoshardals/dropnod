@@ -12,7 +12,7 @@
     "deploy:api": "wrangler deploy -c worker/wrangler.jsonc",
     "deploy:site": "yarn build && wrangler pages deploy --branch main",
     "lint": "eslint",
-    "typecheck": "wrangler types worker/worker-configuration.d.ts -c worker/wrangler.jsonc && tsc --noEmit && tsc -p worker",
+    "typecheck": "wrangler types worker/worker-configuration.d.ts -c worker/wrangler.jsonc && tsc --noEmit && tsc -p worker && tsc -p functions",
     "test": "vitest run"
   },
   "dependencies": {
