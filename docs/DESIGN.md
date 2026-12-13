@@ -99,6 +99,9 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `Dialog` | Native `<dialog>`, for cancel and delete only |
 | `Notice` | Inline full-width bar for offline, conflict and errors. No floating toasts |
 | `ChoiceButtons` | Real radio buttons drawn as large buttons in a fieldset with a legend. Used for day and time window. Times in the display font. Columns stack when text is large |
+| `LinkButton` | A real link drawn as a button, opens in a new tab. Used for the WhatsApp buttons so they work in in-app browsers |
+| `CopyButton` | "Copy" beside a link; says "Copied". If the browser blocks copying, it selects the link and says "Press copy" |
+| `SharePanel` | The created state of `/new`: banner, three WhatsApp buttons, folded links, "Create another pass" |
 | `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
 | `Skeleton` | A blank pass with the barrier down; no shimmer |
 | `Logbook` | Ruled rows: time, customer, badge |
@@ -122,7 +125,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | Screen | Content | Its own states |
 |---|---|---|
 | `/` | A pass that prints the customer name as you type, then "Make this pass" | default |
-| `/new` | "Fill the visitor's pass", in four parts. You (business name, WhatsApp number, both remembered on this device). The customer (name, item; number folded away). When (Today preselected, or Tomorrow, or Other day with a date up to 14 days ahead; then six two-hour windows from 8AM to 8PM, with ended ones hidden; defaults to Tomorrow when nothing is left today). The rider (folded away). Then the opt-in tick (unticked) and "Create pass". All times are Lagos time. Until T1.5 the created state is a plain "Pass created" screen with the three links as text | empty, field errors, sending, send failed (offline, timeout, server), created, storage blocked |
+| `/new` | "Fill the visitor's pass", in four parts. You (business name, WhatsApp number, both remembered on this device). The customer (name, item; number folded away). When (Today preselected, or Tomorrow, or Other day with a date up to 14 days ahead; then six two-hour windows from 8AM to 8PM, with ended ones hidden; defaults to Tomorrow when nothing is left today). The rider (folded away). Then the opt-in tick (unticked) and "Create pass". All times are Lagos time. The created state is the share panel: "Send to customer" (primary, opens the customer's chat when their number was given, otherwise WhatsApp's contact picker), "Send to rider" (same rule), "Save my link" (sends the private vendor link to the vendor's own number), each with one line saying where it goes, then a folded "Show or copy the links" with a Copy button per link, then "Create another pass" | empty, field errors, sending, send failed (offline, timeout, server), created, storage blocked |
 
 **Form validation (`/new`).** Errors follow what is typed. A box's error first shows when the person leaves the box (never mid-word), or for every box after a press of "Create pass". From then on it re-checks on every keystroke and disappears the moment the value is valid, with no need to submit. The bar above the button ("Some details need fixing. Check the boxes marked above.") appears only after a press of "Create pass" and disappears when nothing is wrong. A server error on a box clears as soon as that box is edited. A fold that opened to show an error stays open.
 
@@ -166,9 +169,11 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 | Wrong PIN | "That PIN is not correct. 3 tries left." |
 | Not recorded | "Not yet recorded. Stay here until it is." |
 | Growth prompt | "You sell too? Make your own delivery pass, free." |
-| WhatsApp to customer | "Good afternoon Tunde. Ada's Closet is sending your sneakers today, 2PM to 4PM. Please confirm here: {link}" |
+| WhatsApp to rider | "Good afternoon Musa.⏎⏎Delivery for Tunde from Ada's Closet, today, 2PM to 4PM.⏎⏎Open this when you are on your way:⏎{link}". Without a rider name: "Good afternoon.⏎⏎Delivery for Tunde…" |
+| WhatsApp to yourself | "My private DropNod link for Tunde's delivery (sneakers, today, 2PM to 4PM).⏎⏎Keep it safe:⏎{link}" |
+| WhatsApp to customer | "Good afternoon Tunde.⏎⏎Ada's Closet is sending your sneakers today, 2PM to 4PM.⏎⏎Please confirm here:⏎{link}" |
 
-The greeting follows the time of day. Link preview: striped barrier, "Your delivery pass", no personal details.
+Every WhatsApp message is short paragraphs: ⏎ means a line break, ⏎⏎ a blank line. The link always sits alone on the last line, after a line ending in a colon. The greeting follows the time of day in Lagos, at the moment the pass is created: "Good morning" before noon, "Good afternoon" until 5PM, "Good evening" after. The day reads "today", "tomorrow", or "Fri 18 Dec". Names are first names only. Messages go out as `https://wa.me/{number}?text=…` (digits only, text URL-encoded), or `https://wa.me/?text=…` when no number was given. Link preview: striped barrier, "Your delivery pass", no personal details.
 
 ## 8. Sleekness checklist
 

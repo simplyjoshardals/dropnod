@@ -34,7 +34,7 @@ export function availableWindows(dayMidnight: number, now: number): number[] {
   return WINDOW_START_HOURS.map((h) => dayMidnight + h * 3600).filter((start) => start + WINDOW_SECONDS > now);
 }
 
-function lagosHour(ts: number): number {
+export function lagosHour(ts: number): number {
   return new Date((ts + OFFSET) * 1000).getUTCHours();
 }
 

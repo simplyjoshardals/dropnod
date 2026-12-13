@@ -86,11 +86,11 @@ Signed links are what everything else trusts.
   - Done when: Same `requestId` twice makes one row
   - Depends on: T1.1, T1.2
 - [x] **T1.4 Create form** (3h)
-  - Build: `/new` with Today preselected, windows as large buttons, vendor details remembered, optional fields folded away. Ends in a plain "Pass created" screen showing the three links; T1.5 replaces it with the share panel
+  - Build: `/new` with Today preselected, windows as large buttons, vendor details remembered, optional fields folded away. Ends in the share panel (T1.5)
   - Done when: Errors show under fields; a failed send keeps everything
   - Depends on: T0.3, T1.1
-- [ ] **T1.5 Share panel** (2h)
-  - Build: Send to customer, send to rider, save my link, copy fallback
+- [x] **T1.5 Share panel** (2h)
+  - Build: `lib/client/share.ts` (greeting by Lagos time, customer, rider and note-to-self messages, `wa.me` links) and `SharePanel` replacing the plain "Pass created" screen: Send to customer, Send to rider, Save my link (to the vendor's own WhatsApp), and a folded "Show or copy the links" box with Copy buttons
   - Done when: Each button opens the right WhatsApp message
   - Depends on: T1.3, T1.4
 

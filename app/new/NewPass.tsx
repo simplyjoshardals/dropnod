@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircleIcon, SecurityCameraIcon, TicketIcon } from "@phosphor-icons/react/dist/ssr";
+import { SecurityCameraIcon, TicketIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { type SubmitEvent, type SyntheticEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Barrier } from "@/components/Barrier";
@@ -11,10 +11,10 @@ import { Field } from "@/components/Field";
 import { Fold } from "@/components/Fold";
 import { Notice } from "@/components/Notice";
 import { PassBlock } from "@/components/PassBlock";
+import { type Created, SharePanel } from "@/components/SharePanel";
 import { createCard } from "@/lib/client/api";
 import { checkForm, failureMessage, friendlyErrors, type FormErrors, type FormInput, pickRequestId, type RequestIdMemory } from "@/lib/client/newPass";
 import { parseVendor, saveVendor, savePass, vendorSnapshot, type VendorDetails } from "@/lib/client/storage";
-import type { VendorCard } from "@/shared/card";
 import { caretAfterSpacing, spacePhoneAsTyped } from "@/shared/phone";
 import {
   availableWindows, formatDateLong, formatDayMonth, formatWindowShort, lagosDate, lagosMidnight, midnightOfDate,
@@ -51,12 +51,6 @@ function readBoxes(form: HTMLFormElement): Omit<FormInput, "windowStart"> {
     riderPhone: text(data, "riderPhone"),
     contactOptIn: data.get("contactOptIn") === "on",
   };
-}
-
-interface Created {
-  card: VendorCard;
-  links: { customer: string; rider: string; vendor: string };
-  storageOk: boolean;
 }
 
 export function NewPass() {
@@ -184,6 +178,7 @@ export function NewPass() {
           vendor: origin + card.links.vendor,
         },
         storageOk: savedVendor && savedPass,
+        createdAt: Math.floor(Date.now() / 1000),
       });
       requestId.current = null;
       window.scrollTo(0, 0);
@@ -225,7 +220,7 @@ export function NewPass() {
       <Barrier state="down" className="-mr-[20px] mt-3 w-[calc(100%+20px)]" />
 
       {created ? (
-        <CreatedView created={created} onAnother={another} />
+        <SharePanel created={created} onAnother={another} />
       ) : (
         <form ref={formRef} onSubmit={onSubmit} onChange={(e) => refresh(e, false)} onBlur={(e) => refresh(e, true)} noValidate className="mt-2 rounded-pass border-2 border-ink bg-paper">
           <fieldset disabled={sending} className="m-0 min-w-0 border-0 p-0">
@@ -358,41 +353,5 @@ export function NewPass() {
         </form>
       )}
     </main>
-  );
-}
-
-function CreatedView({ created, onAnother }: { created: Created; onAnother: () => void }) {
-  const rows: [string, string, string][] = [
-    ["customer", "Customer’s link", created.links.customer],
-    ["rider", "Rider’s link", created.links.rider],
-    ["vendor", "Your private link. Keep it safe.", created.links.vendor],
-  ];
-  return (
-    <div className="mt-2 space-y-5">
-      <div className="flex items-center gap-3 rounded-pass bg-go p-4 font-bold text-on-go">
-        <CheckCircleIcon aria-hidden="true" weight="fill" size={32} className="shrink-0" />
-        Your pass for {created.card.buyerName} is ready.
-      </div>
-      <p>Send the customer’s link to your customer and the rider’s link to your rider. Share buttons are coming next, so copy the links for now.</p>
-      {!created.storageOk && (
-        <Notice>This browser does not let us save on this device. Copy your private link now. It is the only way back to this pass.</Notice>
-      )}
-      <div className="space-y-4">
-        {rows.map(([key, label, url]) => (
-          <label key={key} className="block">
-            <span className="block font-bold">{label}</span>
-            <input
-              readOnly
-              value={url}
-              onFocus={(e) => e.currentTarget.select()}
-              className="mt-1 block h-14 w-full rounded-control border-2 border-ink bg-paper px-4 text-base"
-            />
-          </label>
-        ))}
-      </div>
-      <Button variant="secondary" onClick={onAnother}>
-        Create another pass
-      </Button>
-    </div>
   );
 }

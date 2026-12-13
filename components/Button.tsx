@@ -7,6 +7,9 @@ const variants = {
   secondary: "border-2 border-ink text-ink",
 };
 
+/** The look shared by buttons and links that look like buttons. */
+export const buttonClasses = (variant: keyof typeof variants, extra = "") => `${base} ${variants[variant]} ${extra}`;
+
 /** 56px tall, an icon plus a verb. While sending, change the label and keep the width. */
 export function Button({
   variant = "primary",
@@ -16,7 +19,7 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants; icon?: ReactNode }) {
   return (
-    <button {...rest} className={`${base} ${variants[variant]} ${className}`}>
+    <button {...rest} className={buttonClasses(variant, className)}>
       {icon}
       {children}
     </button>

@@ -143,9 +143,9 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
-components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
+components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 app/new/              # /new: page.tsx (server) and NewPass.tsx (the form, client)
-lib/client/           # api.ts (fetch with 10s timeout), storage.ts (safe localStorage), newPass.ts (form checks, request-id rule, failure wording); wa.me builders in T1.5
+lib/client/           # api.ts (fetch with 10s timeout), storage.ts (safe localStorage), newPass.ts (form checks, request-id rule, failure wording), share.ts (WhatsApp message wording and wa.me links)
 shared/               # used by page and Worker: schemas.ts (Zod request bodies), phone.ts (normalising, display and as-you-type spacing of Nigerian numbers), status.ts (status rules), windows.ts (window and expiry rules), lagos.ts (Lagos days and window labels), card.ts (response types)
 worker/
   env.d.ts            # types the TOKEN_SECRET secret (not in wrangler.jsonc)
