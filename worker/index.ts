@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { apiError } from "./lib/errors";
+import { card } from "./routes/card";
 import { cards } from "./routes/cards";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -16,6 +17,7 @@ app.get("/api/health", async (c) => {
 });
 
 app.route("/api/cards", cards);
+app.route("/api/card", card);
 
 // Any other /api path.
 app.notFound((c) => apiError(c, "GONE"));

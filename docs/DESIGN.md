@@ -181,7 +181,7 @@ Every WhatsApp message is short paragraphs: ⏎ means a line break, ⏎⏎ a bla
 - [ ] The barrier lifts smoothly on a cheap Android phone.
 - [ ] A rider can read the verdict and gate code at arm's length outdoors.
 - [ ] The PIN pad is large, uses the number keyboard and never loses digits.
-- [ ] The WhatsApp message reads like a polite person wrote it.
+- [x] The WhatsApp message reads like a polite person wrote it.
 - [ ] Offline and error screens look designed, not like browser failures.
 
 ## 9. Easy for anyone

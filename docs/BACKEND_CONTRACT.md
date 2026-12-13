@@ -35,6 +35,23 @@
 | `POST /api/card/deliver` | r | `pin` | `/r` |
 | `POST /api/events/growth` | none | none | `/c` |
 
+**Reading a card (`GET /api/card`).** The token comes in `Authorization: Pass <token>`, never in the address. Every kind of bad token (no header, wrong shape or scheme, forged, role changed, another card's signature, expired or deleted card, replaced rider link) gives the same `GONE` (404), so the answer teaches an attacker nothing. A genuine token used for something its role may not do gives `FORBIDDEN` (403). A missing or short `TOKEN_SECRET` gives 503. A read never writes. Each role gets its own response, written out field by field in `worker/lib/serialize.ts`:
+
+| | Customer `c` | Rider `r` | Vendor `v` |
+|---|---|---|---|
+| Pass (`passNo, version, status, serverNow, vendorName, buyerName, item, windowStart, windowEnd, rider`) | yes | yes | yes |
+| Place (`landmark, gateCode, instruction, lat, lng`) | yes | yes | yes |
+| `deliveryPin` | **yes, only here** | never | never |
+| `vendorPhone` | yes | never | yes |
+| `buyerPhone` | never | yes (null if not given) | yes |
+| `reschedule` | yes | never | yes |
+| `pinTriesLeft` | never | yes (5 minus wrong tries, not below 0) | never |
+| `pinLocked`, `delivered`, `buyerSeenAt`, `contactOptIn`, `links` | never | never | yes |
+
+No response contains a database column name, a token or a link, except the vendor's own `links`.
+
+**Marking seen (`POST /api/card/seen`).** Customer token only (rider or vendor get `FORBIDDEN`). Sets `buyer_seen_at` the first time only (`WHERE buyer_seen_at IS NULL`), so opening the link again never moves it, and many opens at once leave one time. It does **not** change `version` or `updated_at`, so it can never cause a conflict for the vendor. It returns the customer card.
+
 **Create (`POST /api/cards`)** returns the vendor card with status **201**. Sending the same `requestId` again returns **200** and the *original* card and links, whatever the new body says, so a retry on a bad network never makes a second pass. The body is limited to 4 KB. Fields the client must not control (`status`, `deliveryPin`, `id`, `version`, `riderVersion`, `expiresAt`) are ignored. A window that has ended or is over 14 days away gives `INVALID_INPUT` with `fields.windowStart`. The vendor card has no PIN: only the customer sees it. Saving the opt-in and the daily count happen after the card is saved, and a failure there never loses the card.
 
 `confirm` replaces only the location fields it is sent, so the one-tap confirm never wipes saved details. Use `COALESCE(?n, column)` in that update.

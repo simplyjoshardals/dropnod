@@ -2,11 +2,11 @@
 
 Each slice is UI plus the backend it needs, usable end to end. The core flow comes first because it carries the risk. The landing page is what many visitors see first, but it only needs to be ready before you publish. Estimates are rough, for focused hours.
 
-- [ ] **0. The gate stands** (5h) **RISKY**
+- [x] **0. The gate stands** (5h) **RISKY**
   - Covers: Next.js static export, Worker, D1, tokens, fonts, Phosphor, `Barrier`, 404, deploy to `pages.dev`
   - Done when: the 404 page is live; the CSP has no console errors; storage and GPS have been tried from inside WhatsApp on your phone
 
-- [ ] **1. Create a pass** (8h) **RISKY: signed links**
+- [x] **1. Create a pass** (8h) **RISKY: signed links**
   - Covers: `/new` (empty, errors, sending, share panel, storage blocked), `POST /api/cards`
   - Done when: three working links are produced; a retry makes no duplicate; WhatsApp opens with the right message
 

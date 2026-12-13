@@ -281,19 +281,19 @@ WHERE id='seedConfirmed';
 
 Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 
-- [ ] Change the card ID in A's token to B's: rejected.
-- [ ] Change `.c.` to `.v.` in a buyer token: rejected.
-- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected.
-- [ ] Rider response JSON contains no `delivery_pin` or `vendor_phone`.
-- [ ] Buyer response contains no buyer or vendor link, and no `buyer_phone`.
+- [x] Change the card ID in A's token to B's: rejected.
+- [x] Change `.c.` to `.v.` in a buyer token: rejected. *(covered by `tests/worker/card.test.ts` (T2.1 read) and `tokens.test.ts`)*
+- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` with rider and vendor tokens is rejected (T2.1); the other actions arrive in T2.3 to T4.x)*
+- [x] Rider response JSON contains no `delivery_pin` or `vendor_phone`. *(covered (T2.1))*
+- [x] Buyer response contains no buyer or vendor link, and no `buyer_phone`. *(covered (T2.1))*
 - [ ] A card without a buyer phone saves, and the rider page shows no call button.
-- [ ] After a rider swap, the old rider link cannot read or deliver.
+- [ ] After a rider swap, the old rider link cannot read or deliver. *(reading is covered (T2.1); delivering arrives in T3.2)*
 - [ ] Five wrong PINs, then the correct one: still locked.
 - [ ] Send 20 wrong PINs in parallel: at most 5 are checked.
 - [ ] Add `"status":"DELIVERED"` to a buyer request: rejected.
 - [ ] Save with an old `version`: conflict, nothing overwritten.
-- [ ] Use a link for an expired or deleted card: "no longer available".
-- [ ] Open all three pages without acting: status unchanged.
+- [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen arrives in T2.2)*
+- [ ] Open all three pages without acting: status unchanged. *(API side covered (T2.1): a read changes nothing; the pages arrive later)*
 - [ ] Run the cron: expired cards go, others and leads stay.
 - [ ] Worker logs contain no tokens, phone numbers or gate codes.
 

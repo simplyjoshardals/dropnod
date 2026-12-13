@@ -100,8 +100,8 @@ Signed links are what everything else trusts.
 
 This decides whether the product works at all.
 
-- [ ] **T2.1 Read and mark seen** (2h) · RISKY
-  - Build: `GET /api/card` with one serializer per role, and `seen`
+- [x] **T2.1 Read and mark seen** (2h) · RISKY
+  - Build: `GET /api/card` with one serializer per role (`worker/lib/serialize.ts`), `POST /api/card/seen` (customer only, first time only, no `version` change), and `worker/lib/auth.ts` (`Authorization: Pass <token>`, all bad tokens give the same `GONE`); `yarn try:card` shows which fields each role receives
   - Done when: Tests show the exact fields each role gets
   - Depends on: T1.2
 - [ ] **T2.2 Customer pass and states** (3h)

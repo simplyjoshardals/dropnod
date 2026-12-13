@@ -10,6 +10,9 @@ export const STATUSES = [
 
 export type Status = (typeof STATUSES)[number];
 
+/** Wrong PINs allowed before the card is locked. */
+export const MAX_PIN_TRIES = 5;
+
 /** v = vendor, c = customer (buyer), r = rider. */
 export type Role = "v" | "c" | "r";
 

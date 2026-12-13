@@ -49,6 +49,26 @@ export interface VendorCard extends BaseCard, Place {
   links: { vendor: string; customer: string; rider: string };
 }
 
+/** What the customer's link shows. No link of any kind, and no buyer phone (it is their own). */
+export interface CustomerCard extends BaseCard, Place {
+  role: "c";
+  vendorPhone: string;
+  /** The code the customer gives the rider when the parcel arrives. Only the customer ever gets it. */
+  deliveryPin: string;
+  reschedule: { windowStart: number | null; note: string | null } | null;
+}
+
+/** What the rider's link shows. Never the PIN, never the vendor's phone, never a link. */
+export interface RiderCard extends BaseCard, Place {
+  role: "r";
+  buyerPhone: string | null;
+  pinTriesLeft: number;
+}
+
+export type AnyCard = CustomerCard | RiderCard | VendorCard;
+
 export interface ApiError {
   error: { code: ErrorCode; fields?: Record<string, string>; triesLeft?: number };
+  /** Sent with CONFLICT: the fresh card, so the screen can show it at once. */
+  card?: AnyCard;
 }

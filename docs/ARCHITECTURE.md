@@ -152,9 +152,10 @@ worker/
   index.ts            # entry: fetch + scheduled
   wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
   routes/             # one file per role
-  routes/cards.ts     # POST /api/cards (one file per role later)
+  routes/cards.ts     # POST /api/cards (no token)
+  routes/card.ts      # GET /api/card, POST /api/card/seen (token routes; more actions join it in later tasks)
   db/cards.ts         # the SQL for cards, leads and counts
-  lib/                # tokens, links, pin, errors, serialize (one per role), types; rate limit later
+  lib/                # tokens, auth (header to card and role), links, pin, errors, serialize (vendor, customer, rider: each written out field by field), types; rate limit later
   db/                 # queries
 functions/api/        # forwards /api/* to the Worker (own tsconfig.json, so editors find the Cloudflare types)
 migrations/           # D1 SQL

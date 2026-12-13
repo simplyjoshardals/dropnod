@@ -14,6 +14,7 @@
     "lint": "eslint",
     "typecheck": "wrangler types worker/worker-configuration.d.ts -c worker/wrangler.jsonc && tsc --noEmit && tsc -p worker && tsc -p functions && tsc -p tests/worker",
     "try:create": "node scripts/try-create.mjs",
+    "try:card": "node scripts/try-card.mjs",
     "seed:links": "node --no-warnings scripts/seed-links.mjs",
     "test": "vitest run"
   },
