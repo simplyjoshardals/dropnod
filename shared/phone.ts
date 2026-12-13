@@ -27,3 +27,25 @@ export function formatPhone(stored: string): string {
   const m = /^234(\d{3})(\d{3})(\d{4})$/.exec(stored);
   return m ? `0${m[1]} ${m[2]} ${m[3]}` : stored;
 }
+
+/**
+ * Spaces a number as it is typed: 08031234567 -> "0803 123 4567". Only numbers that start with 0 are
+ * touched; anything else (+234…, 234…, 803…) is left exactly as typed. Extra digits beyond 11 are dropped.
+ */
+export function spacePhoneAsTyped(value: string): string {
+  if (!/^[\s(]*0/.test(value) || /[^\d\s\-().]/.test(value)) return value;
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  return [digits.slice(0, 4), digits.slice(4, 7), digits.slice(7, 11)].filter(Boolean).join(" ");
+}
+
+/** Where the cursor should sit after spacing: just after the same number of digits as before. */
+export function caretAfterSpacing(before: string, caret: number, after: string): number {
+  const digitsBefore = before.slice(0, caret).replace(/\D/g, "").length;
+  if (digitsBefore === 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < after.length; i++) {
+    if (/\d/.test(after[i])) seen++;
+    if (seen === digitsBefore) return i + 1;
+  }
+  return after.length;
+}

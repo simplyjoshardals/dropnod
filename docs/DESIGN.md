@@ -41,7 +41,7 @@
 
 | Token | Rule |
 |---|---|
-| Type scale (px) | 16 body, 20 lead, 30 window, 40 PIN, 64 question, 72 gate code, 96 verdict |
+| Type scale | 16 body, 20 lead, 30 window, 40 PIN, 64 question, 72 gate code, 96 verdict. Written in `rem` (1rem = 16px), so a larger browser text size scales everything. Page and pass padding stay 20px so the text column does not shrink |
 | Display font | Big Shoulders 800 (Google renamed it from "Big Shoulders Display"): verdicts, times, codes. Never body text |
 | Body font | Atkinson Hyperlegible 400 and 700 |
 | Font loading | Self-hosted `.woff2` files in `app/fonts/` through `next/font/local` (latin only; other glyphs, such as some Yoruba diacritics, fall back to the system font) |
@@ -57,7 +57,8 @@
 - One column, 360px first, `max-width: 440px`, centred on larger screens.
 - At 768px and up: the landing page puts the explanation beside the live pass. Card screens stay one column.
 - Order on every card screen: verdict, barrier, what you need now, actions, the rest.
-- Primary action visible without scrolling on a 360×640 screen. Use a shorter headline size under 700px height.
+- Primary action visible without scrolling on a 360×640 screen. Use a shorter headline size under 700px height. **Exception: `/new`**, a long form, ends with its button. A sticky bar was rejected because it covers fields when the keyboard opens.
+- Choice buttons size their columns in `rem`, so with larger text they stack into one column instead of squeezing.
 
 ## 3. Signature component: `Barrier`
 
@@ -89,7 +90,7 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 
 | Component | Pattern |
 |---|---|
-| `Button` | 56px tall, icon + verb. `primary` (solid), `secondary` (2px border), `danger` (stop colour). While sending: label changes to "Sending…", width fixed |
+| `Button` | At least 56px tall, icon + verb. `primary` (solid), `secondary` (2px border), `danger` (stop colour). While sending: label changes to "Sending…", width fixed |
 | `Field` | Label above, 56px input, 2px border, error below with a warning icon. Never placeholder as label |
 | `PassBlock` | Paper section separated by dashed tear lines |
 | `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button |
@@ -97,10 +98,12 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `Badge` | Used only in the logbook: icon + word |
 | `Dialog` | Native `<dialog>`, for cancel and delete only |
 | `Notice` | Inline full-width bar for offline, conflict and errors. No floating toasts |
+| `ChoiceButtons` | Real radio buttons drawn as large buttons in a fieldset with a legend. Used for day and time window. Times in the display font. Columns stack when text is large |
+| `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
 | `Skeleton` | A blank pass with the barrier down; no shimmer |
 | `Logbook` | Ruled rows: time, customer, badge |
 
-**Icons:** Phosphor, `bold` for actions, `fill` for status.
+**Icons:** Phosphor, `bold` for actions, `fill` for status. Import from `@phosphor-icons/react/dist/ssr` everywhere, client components included (we use no `IconContext`).
 
 | Meaning | Icon | Meaning | Icon |
 |---|---|---|---|
@@ -119,7 +122,13 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | Screen | Content | Its own states |
 |---|---|---|
 | `/` | A pass that prints the customer name as you type, then "Make this pass" | default |
-| `/new` | "Fill the visitor's pass": your business name, your number, customer, number (optional), item, day, window, rider (optional) | empty, field errors, sending, share panel, storage blocked |
+| `/new` | "Fill the visitor's pass", in four parts. You (business name, WhatsApp number, both remembered on this device). The customer (name, item; number folded away). When (Today preselected, or Tomorrow, or Other day with a date up to 14 days ahead; then six two-hour windows from 8AM to 8PM, with ended ones hidden; defaults to Tomorrow when nothing is left today). The rider (folded away). Then the opt-in tick (unticked) and "Create pass". All times are Lagos time. Until T1.5 the created state is a plain "Pass created" screen with the three links as text | empty, field errors, sending, send failed (offline, timeout, server), created, storage blocked |
+
+**Form validation (`/new`).** Errors follow what is typed. A box's error first shows when the person leaves the box (never mid-word), or for every box after a press of "Create pass". From then on it re-checks on every keystroke and disappears the moment the value is valid, with no need to submit. The bar above the button ("Some details need fixing. Check the boxes marked above.") appears only after a press of "Create pass" and disappears when nothing is wrong. A server error on a box clears as soon as that box is edited. A fold that opened to show an error stays open.
+
+**Tick box and date box.** The tick box is our own (`.tick` in `globals.css`): ink border, ink fill when ticked, and a tick drawn in the ground colour, so it reads in light and dark. The browser's own tick is drawn white on iPhone and vanishes on a light box in dark mode. The date box is our own too (`DateField`): the phone's date control is kept for picking but made invisible and laid over the box, so a tap opens the phone's calendar, while what is shown is our text, always written as `Wed 30 Dec 2026` with a calendar icon. Phones otherwise write the date in their own order (12/31/2026 on one, 31 Dec 2026 on another) and place it differently inside the box; Safari also draws a bare date box as a small pill. Both were found on real iPhone and Android screenshots.
+
+**Number boxes (`/new`).** Numbers that start with 0 are spaced as they are typed, as `0803 123 4567` (4-3-4, at most 11 digits), and the cursor stays where the person is typing, also when editing in the middle. Pasted numbers with dashes or brackets are re-spaced. Numbers typed in another form (`+234…`, `234…`, `803…`) are left exactly as typed, and are accepted. The server still receives and stores only the normalised `234…` form.
 | `/v/` | Gate logbook of today and upcoming | empty, partial, storage blocked |
 | `/v/#` | Pass, customer opened or not, rider add/swap, reschedule actions, share, opt-in | 5 statuses, PIN locked, delivered with or without PIN |
 | `/c/#` | Question, window, vendor, rider, two buttons, then location details, PIN, "Tell your vendor" | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
@@ -148,7 +157,9 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 |---|---|
 | Empty logbook | "Nothing going out today. Create a pass." |
 | Offline | "Network is poor. This may be out of date." |
-| Send failed | "Not sent. Your details are still here. Try again." |
+| Send failed | "Not sent. Your details are still here. Try again." Offline starts "Network is poor.", a timeout starts "This is taking too long.", a server fault starts "Something went wrong on our side." |
+| Empty required box | Say what to do: "Enter your business name.", "Enter the customer's name.", "Say what you are sending." Never "Required" |
+| Opt-in tick (consent v1) | "DropNod may message me on WhatsApp about new features. My number is saved for this only if I tick this box." |
 | Landmark field | "Where should the rider stop?" Hint: "Blue gate after the second speed bump" |
 | GPS denied | "No problem. Type the landmark instead." Shown at once, also when the browser refuses without asking (the X app). Add "Or open this page in your browser" |
 | Unavailable | "This pass is no longer valid. Ask your vendor for a new one." |

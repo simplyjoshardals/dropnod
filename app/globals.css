@@ -48,23 +48,55 @@
   --radius-control: 8px;
   --radius-pass: 10px;
 
-  /* Type scale from DESIGN.md: body 16 is Tailwind's text-base. */
-  --text-lead: 20px;
-  --text-window: 30px;
-  --text-pin: 40px;
-  --text-question: 64px;
-  --text-code: 72px;
-  --text-verdict: 96px;
+  /* Type scale from DESIGN.md, in rem so a larger browser text size scales it. 1rem = 16px. */
+  --text-lead: 1.25rem;
+  --text-window: 1.875rem;
+  --text-pin: 2.5rem;
+  --text-question: 4rem;
+  --text-code: 4.5rem;
+  --text-verdict: 6rem;
 }
 
 body {
   background: var(--ground);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
+}
+
+/*
+ * Our own tick box. The browser's own tick follows the page's accent colour and is drawn white on
+ * iPhone, which vanishes on a light box in dark mode. This one swaps its colours with the theme.
+ */
+.tick {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--ground);
+}
+.tick:checked {
+  background: var(--ink);
+}
+.tick:checked::after {
+  content: "";
+  position: absolute;
+  left: 0.45rem;
+  top: 0.12rem;
+  width: 0.4rem;
+  height: 0.8rem;
+  border: solid var(--ground);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
 }

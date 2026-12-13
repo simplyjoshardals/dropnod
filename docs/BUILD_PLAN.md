@@ -85,8 +85,8 @@ Signed links are what everything else trusts.
   - Build: `POST /api/cards` (`worker/routes/cards.ts`) with idempotency, PIN, expiry, vendor serializer and link paths; `yarn try:create` to see it work
   - Done when: Same `requestId` twice makes one row
   - Depends on: T1.1, T1.2
-- [ ] **T1.4 Create form** (3h)
-  - Build: `/new` with Today preselected, windows as large buttons, vendor details remembered, optional fields folded away
+- [x] **T1.4 Create form** (3h)
+  - Build: `/new` with Today preselected, windows as large buttons, vendor details remembered, optional fields folded away. Ends in a plain "Pass created" screen showing the three links; T1.5 replaces it with the share panel
   - Done when: Errors show under fields; a failed send keeps everything
   - Depends on: T0.3, T1.1
 - [ ] **T1.5 Share panel** (2h)
