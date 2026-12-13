@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
+import { makeD1 } from "./d1";
 import { authorize, newCardId, parseToken, signToken, verifyToken } from "../../worker/lib/tokens";
 
 const SECRET = "test-secret-test-secret-test-secret-0123";
@@ -8,27 +7,17 @@ const OTHER = "another-secret-another-secret-9876543210";
 const A = "cardAAAAAAAAAAAAAAAAAA";
 const B = "cardBBBBBBBBBBBBBBBBBB";
 
-// A real SQLite database with the real migrations, wrapped to look like D1's prepare/bind/first.
+// A real SQLite database with the real migrations (see d1.ts).
 function makeEnv(secret: string | null = SECRET) {
-  const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(readFileSync("migrations/0001_cards.sql", "utf8"));
-  const insert = (id: string, extra = "") =>
+  const { db, sqlite } = makeD1();
+  const insert = (id: string) =>
     sqlite.exec(
       `INSERT INTO cards (id, request_id, buyer_name, item, vendor_phone, vendor_name, window_start, window_end,
-         delivery_pin, expires_at ${extra ? ", rider_version" : ""})
+         delivery_pin, expires_at)
        VALUES ('${id}', 'req-${id}', 'Ada', 'Shoes', '2348031234567', 'Shop', unixepoch()+3600, unixepoch()+10800,
-         '1234', unixepoch()+100000 ${extra ? `, ${extra}` : ""})`,
+         '1234', unixepoch()+100000)`,
     );
-  const env = {
-    TOKEN_SECRET: secret ?? undefined,
-    DB: {
-      prepare: (sql: string) => ({
-        bind: (...args: unknown[]) => ({
-          first: async () => (sqlite.prepare(sql).get(...(args as never[])) as unknown) ?? null,
-        }),
-      }),
-    },
-  } as unknown as Env;
+  const env = { TOKEN_SECRET: secret ?? undefined, DB: db } as unknown as Env;
   return { env, sqlite, insert };
 }
 

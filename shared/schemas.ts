@@ -6,7 +6,7 @@ import { normalizePhone } from "./phone";
 export const PHONE_MESSAGE = "Enter a Nigerian mobile number, like 0803 123 4567.";
 
 const text = (max: number) =>
-  z.string().trim().min(1, "Required").max(max, `Use ${max} characters or fewer.`);
+  z.string({ error: "Required" }).trim().min(1, "Required").max(max, `Use ${max} characters or fewer.`);
 
 // Optional text: an empty box counts as "not sent", so a one-tap confirm never wipes saved details.
 const optionalText = (max: number) =>
@@ -18,7 +18,7 @@ const optionalText = (max: number) =>
     .transform((v) => (v ? v : undefined));
 
 const phone = z
-  .string()
+  .string({ error: PHONE_MESSAGE })
   .transform((v, ctx) => {
     const n = normalizePhone(v);
     if (!n) ctx.addIssue({ code: "custom", message: PHONE_MESSAGE });
@@ -38,7 +38,7 @@ const lng = z.number().min(-180).max(180);
 
 export const createCardSchema = z
   .object({
-    requestId: z.uuid(),
+    requestId: z.uuid({ error: "Missing or invalid request id." }),
     vendorName: text(60),
     vendorPhone: phone,
     buyerName: text(60),

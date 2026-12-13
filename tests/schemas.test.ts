@@ -49,6 +49,19 @@ describe("createCardSchema", () => {
     }
   });
 
+  it("says Required (not a technical message) when a field is missing", () => {
+    const rest: Record<string, unknown> = { ...valid };
+    delete rest.vendorName;
+    delete rest.vendorPhone;
+    const r = createCardSchema.safeParse(rest);
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      const e = fieldErrors(r.error);
+      expect(e.vendorName).toBe("Required");
+      expect(e.vendorPhone).toContain("Nigerian mobile number");
+    }
+  });
+
   it("rejects bad types and a request id that is not a UUID", () => {
     expect(createCardSchema.safeParse({ ...valid, requestId: "abc" }).success).toBe(false);
     expect(createCardSchema.safeParse({ ...valid, windowStart: 1.5 }).success).toBe(false);

@@ -101,6 +101,7 @@ CREATE TABLE daily_counts (
 - There is no `window_end` for reschedules: windows are always 2 hours.
 - `version` stops a stale screen from overwriting a newer change.
 - `delivery_pin` is stored readable because the buyer must see it. It is short-lived.
+- `daily_counts.day` is the Lagos calendar date (`YYYY-MM-DD`, UTC+1 all year). `card_created` goes up only when a new card is really made, never on a repeat. `vendor_leads.consent_version` is `v1`; change it whenever the opt-in wording changes.
 - `request_id` makes retries safe on bad networks. It must come from `crypto.randomUUID()`, since replaying it returns the vendor link.
 - `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. A new window can be at most 14 days ahead.
 - Phone numbers on leads are **unverified**. Anyone can type someone else's number, so confirm by message before marketing to it.

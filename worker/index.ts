@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { apiError } from "./lib/errors";
+import { cards } from "./routes/cards";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -12,6 +14,11 @@ app.get("/api/health", async (c) => {
   await c.env.DB.prepare("SELECT 1 FROM cards LIMIT 1").first();
   return c.json({ ok: true });
 });
+
+app.route("/api/cards", cards);
+
+// Any other /api path.
+app.notFound((c) => apiError(c, "GONE"));
 
 app.onError((error, c) => {
   // Message only: never log requests, tokens or card data.

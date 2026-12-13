@@ -35,11 +35,15 @@
 | `POST /api/card/deliver` | r | `pin` | `/r` |
 | `POST /api/events/growth` | none | none | `/c` |
 
+**Create (`POST /api/cards`)** returns the vendor card with status **201**. Sending the same `requestId` again returns **200** and the *original* card and links, whatever the new body says, so a retry on a bad network never makes a second pass. The body is limited to 4 KB. Fields the client must not control (`status`, `deliveryPin`, `id`, `version`, `riderVersion`, `expiresAt`) are ignored. A window that has ended or is over 14 days away gives `INVALID_INPUT` with `fields.windowStart`. The vendor card has no PIN: only the customer sees it. Saving the opt-in and the daily count happen after the card is saved, and a failure there never loses the card.
+
 `confirm` replaces only the location fields it is sent, so the one-tap confirm never wipes saved details. Use `COALESCE(?n, column)` in that update.
 
 **Validation:** every body above has a Zod schema in `shared/schemas.ts`, used by both the Worker and the forms. An empty optional text box counts as not sent. Rider name and number come together or not at all. `lat` and `lng` come together. `INVALID_INPUT` carries `fields` from `fieldErrors()`, one plain-words message per field. Phone fields accept any common way of typing a Nigerian mobile number and arrive normalised.
 
 ## 3. Response shapes
+
+The TypeScript types live in `shared/card.ts`. Each role has its own serializer in `worker/lib/serialize.ts`, which names every field it returns.
 
 ```ts
 type Status = 'AWAITING_BUYER' | 'CONFIRMED' | 'RESCHEDULE_REQUESTED' | 'DELIVERED' | 'CANCELLED';
@@ -87,7 +91,7 @@ type VendorCard = BaseCard & Place & {
   pinLocked: boolean;
   delivered: { at: number; via: 'PIN' | 'NO_PIN'; reason: string | null } | null;
   contactOptIn: boolean;
-  links: { vendor: string; customer: string; rider: string };
+  links: { vendor: string; customer: string; rider: string };  // paths like /c/#token; the page adds its own address
 };
 
 interface ApiError {

@@ -35,7 +35,7 @@ function fromBase64Url(text: string): Uint8Array {
 }
 
 /** Fails closed: a missing or short secret must stop the Worker, not weaken the links. */
-function requireSecret(secret: unknown): string {
+export function assertSecret(secret: unknown): string {
   if (typeof secret !== "string" || secret.length < MIN_SECRET_LENGTH) {
     throw new Error("TOKEN_SECRET is missing or shorter than 32 characters");
   }
@@ -43,7 +43,7 @@ function requireSecret(secret: unknown): string {
 }
 
 function hmacKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", encoder.encode(requireSecret(secret)), { name: "HMAC", hash: "SHA-256" }, false, [
+  return crypto.subtle.importKey("raw", encoder.encode(assertSecret(secret)), { name: "HMAC", hash: "SHA-256" }, false, [
     "sign",
     "verify",
   ]);

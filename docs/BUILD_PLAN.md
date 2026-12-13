@@ -81,8 +81,8 @@ Signed links are what everything else trusts.
   - Build: `worker/lib/tokens.ts` (sign, verify, `authorize`; rider version inside the token), `yarn seed:links`, tests against a real SQLite copy of the schema. Needs `TOKEN_SECRET` in `worker/.dev.vars`
   - Done when: Tests reject a changed id, role, signature and rider version
   - Depends on: T0.2
-- [ ] **T1.3 Create endpoint** (2h)
-  - Build: `POST /api/cards` with idempotency, PIN, expiry and links
+- [x] **T1.3 Create endpoint** (2h)
+  - Build: `POST /api/cards` (`worker/routes/cards.ts`) with idempotency, PIN, expiry, vendor serializer and link paths; `yarn try:create` to see it work
   - Done when: Same `requestId` twice makes one row
   - Depends on: T1.1, T1.2
 - [ ] **T1.4 Create form** (3h)

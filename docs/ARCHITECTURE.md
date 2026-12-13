@@ -52,7 +52,7 @@ The part after `#` is never sent to the server when the page loads. So tokens st
 
 ### A. Vendor creates a card
 1. **Browser:** vendor fills the form; the page validates it and generates a request ID.
-2. **Server:** Worker rate-limits, validates again, and inserts the card and delivery PIN. A repeated request ID returns the same card, so retries on bad data don't duplicate it.
+2. **Server:** Worker rate-limits (T7.2), validates again with the same Zod schema, and inserts the card and delivery PIN (`INSERT ... ON CONFLICT(request_id) DO NOTHING`). A repeated request ID returns the original card and links, so retries on bad data don't duplicate it, even when two arrive at once. Then it saves the opt-in and the daily count, and returns the vendor card with three link paths.
 3. **Server:** returns the three links.
 4. **Browser:** saves the vendor link in `localStorage`; shows "Send to buyer", "Send to rider" and "Save my link".
 5. **Third party:** WhatsApp opens with a prefilled message.
@@ -151,7 +151,9 @@ worker/
   index.ts            # entry: fetch + scheduled
   wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
   routes/             # one file per role
-  lib/                # tokens, PIN, rate limit, counts
+  routes/cards.ts     # POST /api/cards (one file per role later)
+  db/cards.ts         # the SQL for cards, leads and counts
+  lib/                # tokens, links, pin, errors, serialize (one per role), types; rate limit later
   db/                 # queries
 functions/api/        # forwards /api/* to the Worker (own tsconfig.json, so editors find the Cloudflare types)
 migrations/           # D1 SQL
