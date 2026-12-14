@@ -1,7 +1,20 @@
 "use client";
 
 import { CalendarBlankIcon, WarningIcon } from "@phosphor-icons/react/dist/ssr";
-import { useId } from "react";
+import { useId, type MouseEvent } from "react";
+
+/**
+ * Phones open their calendar when the box is tapped. Desktop browsers only do that from the small
+ * calendar icon inside their own date box, which is invisible here, so ask for the calendar directly.
+ * Older browsers without `showPicker` simply keep their normal behaviour.
+ */
+function openPicker(e: MouseEvent<HTMLInputElement>) {
+  try {
+    e.currentTarget.showPicker();
+  } catch {
+    // Not allowed right now (or not supported): the browser's own handling applies.
+  }
+}
 
 /**
  * A date box that looks and reads the same on every phone. The phone's own date control is kept for
@@ -47,6 +60,7 @@ export function DateField({
           max={max}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onClick={openPicker}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           className="absolute inset-0 size-full cursor-pointer opacity-0"

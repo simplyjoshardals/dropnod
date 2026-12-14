@@ -1,0 +1,404 @@
+# DECISIONS.md: DropNod
+
+*Architecture decision records for everything built from T0.1 to T2.2 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+
+**How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
+
+**Index**
+
+| # | Decision | Status |
+|---|---|---|
+| **Product** | | |
+| 001 | A zero-login coordination card, not a delivery platform | Accepted |
+| 002 | Validate by shipping, not by interviews | Accepted |
+| 003 | Name DropNod, launch on `dropnod.pages.dev` | Accepted |
+| 004 | Everything runs on free tiers | Accepted |
+| **Platform** | | |
+| 005 | Static Next.js site on Pages, private Hono Worker behind it | Accepted |
+| 006 | Cloudflare D1 for data | Accepted |
+| 007 | One Zod schema set shared by the forms and the API | Accepted |
+| 008 | Local development and deploy workflow | Accepted |
+| 009 | Yarn 4 and the tooling versions | Accepted |
+| **Security** | | |
+| 010 | Capability links instead of accounts | Accepted |
+| 011 | The token lives after `#` and travels in a header | Accepted |
+| 012 | Verify the signature first, and every bad link looks the same | Accepted |
+| 013 | One hand-written response shape per role | Accepted |
+| 014 | The delivery PIN | Accepted (read side); Planned (deliver) |
+| 015 | A strict Content Security Policy from a static export | Accepted |
+| 016 | Secrets handling | Accepted |
+| **Data** | | |
+| 017 | Three tables, with rules enforced by the database | Accepted |
+| 018 | Creating a pass is safe to repeat | Accepted |
+| 019 | `version` for edits, and `seen` never changes it | Accepted |
+| 020 | Retention: windows, expiry and cleanup | Accepted (rules); Planned (cron) |
+| 021 | Vendor opt-in and anonymous counts | Accepted |
+| 022 | Phone numbers: Nigerian mobiles, stored one way | Accepted |
+| 023 | Time is Lagos time, by arithmetic | Accepted |
+| **WhatsApp and the browser** | | |
+| 024 | WhatsApp is the delivery channel, and its browsers were tested | Accepted |
+| 025 | The share panel and the message wording | Accepted |
+| **Interface** | | |
+| 026 | The "Gate Pass" design direction | Accepted |
+| 027 | Easy for anyone: sizes, text scaling, themes | Accepted |
+| 028 | Form behaviour: live checks, our own tick and date box | Accepted |
+| 029 | The customer pass screen | Accepted |
+| **Process** | | |
+| 030 | How the work is done: one task, one patch, tests that can fail | Accepted |
+| 031 | Development-only tools never reach production | Accepted |
+
+---
+
+## Product
+
+### 001. A zero-login coordination card, not a delivery platform
+**Status:** Accepted. **Where:** REQUIREMENTS.md, ARCHITECTURE.md §1.
+
+**Context.** Vendors who sell on WhatsApp and X lose deliveries to a short list of repeating problems: the customer is not there, the rider cannot find the gate, the parcel is handed over without proof. A full delivery platform is large, needs accounts and money, and competes with companies that have funding.
+
+**Decision.** Build one small thing: a "pass" per delivery. The vendor creates it in under 15 seconds. The customer gets a link (confirm, say where to stop, ask for a new time, see a 4-digit PIN). The rider gets a link (go or do not leave, the gate code or where to stop, a call button, enter the PIN to mark it delivered). The vendor gets a link (controls and a logbook). There are no accounts, no passwords and no app to install. Everything travels as WhatsApp links.
+
+**Why.** It matches how the vendors already work, it needs nothing from the customer or rider except tapping a link, and it is small enough to build and run alone. It also puts the product name in front of customers and riders (visibility on X and BiP) and builds a list of vendors who asked to be contacted (see 021).
+
+**Consequences.** Anyone holding a link has the access that link grants, so the security model has to be built on links (010 to 014). There is no recovery by "forgot password": the private vendor link is the way back.
+
+**Reconsider if** vendors ask for accounts, multiple staff, or payments.
+
+### 002. Validate by shipping, not by interviews
+**Status:** Accepted. **Where:** REQUIREMENTS.md §8.
+
+**Context.** Joshua is an introvert and will not run user interviews.
+
+**Decision.** Replace interviews with a small thing that can be shipped quickly and measured: the card itself carries the sign-up path (the opt-in), and anonymous daily counts show whether it is used (021). Work proceeds slice by slice so each slice is usable end to end.
+
+**Consequences.** Real feedback arrives only after something is public, so the first slices are built for usefulness and clarity rather than for breadth.
+
+**Reconsider if** usage stalls with no explanation in the counts.
+
+### 003. Name DropNod, launch on `dropnod.pages.dev`
+**Status:** Accepted, with checks open. **Where:** all docs, `app/layout.tsx`.
+
+**Decision.** The product is called DropNod. It launches on the free `pages.dev` address. A custom domain waits until people find the product useful (ARCHITECTURE.md §8).
+
+**Open.** Availability of `dropnod.pages.dev`, a domain and an X handle were never confirmed.
+
+### 004. Everything runs on free tiers
+**Status:** Accepted. **Where:** ARCHITECTURE.md §4.
+
+**Decision.** Use only free plans: Pages, Workers, D1 and a Cron Trigger. WhatsApp `wa.me` links and a plain map link need no key or fee. No paid SMS, no paid map tiles.
+
+**Consequences.** Free limits are real (100,000 Worker requests a day, D1 daily row limits). Daily counts make it visible when a limit is near. The rate-limiting binding on the free plan is unconfirmed and is checked in T7.2.
+
+**Reconsider if** a limit is hit in real use, or vendor accounts and paid messaging arrive.
+
+---
+
+## Platform
+
+### 005. Static Next.js site on Pages, private Hono Worker behind it
+**Status:** Accepted. **Where:** `next.config`, `functions/api/[[path]].ts`, `worker/index.ts`, `worker/wrangler.jsonc`, ARCHITECTURE.md §2, §3, §10.
+
+**Context.** The site is mostly static pages that read a token in the browser. A server-rendered Next.js setup on Cloudflare needs extra tooling and render CPU.
+
+**Decision.** Build Next.js (App Router) as a **static export** and serve it from Cloudflare Pages. The API is a separate Hono **Worker** (`dropnod-api`) that has no public address (`workers_dev` off, preview URLs off). A small Pages Function (`functions/api/[[path]].ts`) forwards every `/api/*` request to the Worker through a **service binding**. The page and the API therefore share one address, with no cross-origin setup.
+
+**Alternatives considered.** Server-rendered Next.js (more tooling, CPU cost); Workers with static assets in one deploy (no `pages.dev` address, though simpler); Vite and React.
+
+**Consequences.** Pages cannot choose headers per request, so the CSP is built at build time (015). Card pages cannot render per card on the server, so they read the token in the browser (011). The Worker can only be reached through the site, which keeps the cron and rate limit in one place.
+
+**Reconsider if** per-card server rendering is needed, or a custom domain makes one deploy simpler.
+
+### 006. Cloudflare D1 for data
+**Status:** Accepted. **Where:** `migrations/`, ARCHITECTURE.md §3, DATA_MODEL.md.
+
+**Decision.** Use D1 (SQLite) rather than Supabase Postgres.
+
+**Why.** Same platform as the Worker, no weekly pause for inactivity, and the data is small and relational.
+
+**Consequences.** SQLite rules (`CHECK` constraints, `unixepoch()`) are used as a safety net (017). Tests run the real migrations on a real SQLite file through a small stand-in for D1 (`tests/worker/d1.ts`), so the real SQL is exercised. D1 Time Travel can restore data for 7 days, which matters for privacy (020).
+
+**Reconsider if** Postgres features or built-in auth are needed.
+
+### 007. One Zod schema set shared by the forms and the API
+**Status:** Accepted. **Where:** `shared/schemas.ts`, `shared/phone.ts`, `shared/windows.ts`, `shared/status.ts`.
+
+**Decision.** The rules for every body (names, phones, windows, PIN) are written once in `shared/` and imported by both the Worker and the pages. Messages for missing fields are plain words ("Enter the customer's name."), not library defaults.
+
+**Why.** One source of rules and types, so the form and the server cannot disagree.
+
+**Consequences.** The browser check exists only to give instant errors. **The server always checks again**, because anyone can call the API without the form. Anything in `shared/` must work in both a browser and a Worker.
+
+### 008. Local development and deploy workflow
+**Status:** Accepted. **Where:** `package.json`, ARCHITECTURE.md §10.
+
+**Decision.**
+- `yarn dev` runs Next with a rewrite of `/api` to the local Worker (`yarn dev:api` on port 8787). The rewrite exists **only in development**, because a static export cannot hold rewrites.
+- Deploys are manual: `yarn deploy:api` (the Worker), then `yarn deploy:site` (build, then Pages). GitHub is **not** linked to Cloudflare Pages.
+- Migrations: `yarn db:migrate:local` and `yarn db:migrate:remote`. The D1 `database_id` is in the repo and is not a secret.
+- `yarn typecheck` runs four TypeScript projects (page, `worker/`, `functions/`, `tests/worker/`) because each runs in a different environment.
+
+**Why.** Manual deploys keep Joshua in control and avoid a build service. Separate type projects make editors and CI see the right Cloudflare types.
+
+**Reconsider if** more than one person deploys.
+
+### 009. Yarn 4 and the tooling versions
+**Status:** Accepted. **Where:** `package.json`, `.yarnrc.yml`.
+
+**Decision.** Yarn 4.12.0 with `nodeLinker: node-modules`. Next.js 16.5.1, React 19.3.1, Tailwind 4.3.3, TypeScript, Vitest 5, Hono 5, Zod 4, Wrangler 4. Instructions always use `yarn`, never `npm` or `npx`. Joshua's machine is Windows with PowerShell and Node 26.
+
+**Open.** Node 26 compatibility was never verified in the sandbox (it ran Node 22). ESLint 10 produces a peer-version warning with one plugin; lint passes.
+
+---
+
+## Security
+
+### 010. Capability links instead of accounts
+**Status:** Accepted. **Where:** `worker/lib/tokens.ts`, `worker/lib/links.ts`, DATA_MODEL.md §3.
+
+**Context.** The people involved (a customer, a rider) will not create accounts, and paid SMS login is not an option.
+
+**Decision.** Access is a **signed link**. A token is `cardId.role.signature`, where role is `v` (vendor), `c` (customer) or `r<N>` (rider, with version N). The signature is `HMAC-SHA256(TOKEN_SECRET, "v1|cardId|role")`, base64url. The card id is 22 characters (128 random bits). The rider's version is inside the signed text, so swapping the rider (raising `rider_version`) kills the old rider link at once.
+
+**Consequences.** Whoever holds a link has that role's access, so links must not leak (011) and the responses must be filtered by role (013). Because the vendor's private link is the only way back to a pass, the app saves it on the device and offers "Save my link" (025).
+
+**Not done.** There is no key rotation in v1. Changing `TOKEN_SECRET` would invalidate every link.
+
+**Reconsider if** paid vendor accounts arrive.
+
+### 011. The token lives after `#` and travels in a header
+**Status:** Accepted. **Where:** `lib/client/cardState.ts` (`tokenFromHash`), `lib/client/api.ts` (`authed`), `public/_headers`.
+
+**Decision.** Links look like `/c/#token`. The part after `#` is never sent to any server or written into server logs. The page reads it in the browser and sends it as `Authorization: Pass <token>`. The page sets `Referrer-Policy: no-referrer`, marks card pages `noindex, nofollow`, and the API answers with `Cache-Control: no-store`.
+
+**Consequences.** A token is never in a request address (checked in the browser tests). A bad or empty fragment is handled by the page itself, since a static site has no server to return a 404 for it.
+
+### 012. Verify the signature first, and every bad link looks the same
+**Status:** Accepted. **Where:** `worker/lib/tokens.ts` (`verifyToken`, `authorize`), `worker/lib/auth.ts`.
+
+**Decision.**
+1. The signature is checked with `crypto.subtle.verify` (constant time) **before** any database read.
+2. Then the card is loaded (`expires_at > unixepoch()`), and for riders the version is compared with `rider_version`.
+3. Every failure (no header, wrong shape or scheme, forged, role changed, another card's signature, expired or deleted card, replaced rider link) returns the same `GONE` (404). A genuine token used for something its role may not do returns `FORBIDDEN` (403).
+4. A missing or short (under 32 characters) `TOKEN_SECRET` throws, and the Worker answers 503. It **fails closed**: it never weakens the links.
+
+**Why.** Different answers would tell an attacker which part of a guess was right.
+
+### 013. One hand-written response shape per role
+**Status:** Accepted. **Where:** `worker/lib/serialize.ts`, `shared/card.ts`, BACKEND_CONTRACT.md §2, §3.
+
+**Decision.** `toVendorCard`, `toCustomerCard` and `toRiderCard` each name every field they return. A database row is never sent as it is, and no helper is shared between them.
+
+| | Customer | Rider | Vendor |
+|---|---|---|---|
+| `deliveryPin` | yes | never | never |
+| `vendorPhone` | yes | never | yes |
+| `buyerPhone` | never | yes (if given) | yes |
+| `pinTriesLeft` | never | yes | never |
+| links | never | never | own links |
+
+**Why.** The safe default is that nothing is sent unless it was chosen. A new column stays hidden from every role until someone adds it to a list on purpose. The customer needs the PIN to read it to the rider. The rider must never have it, or could "deliver" without the parcel arriving. The vendor never has it either, so a vendor cannot fake a delivery.
+
+**How it is checked.** Tests compare each role's response keys to an exact list and scan the whole response text for things that must never appear (the quoted PIN, other roles' phones, tokens, column names). Six deliberate breakages (a leaking serializer, a wrong role allowed, `GET` writing, and so on) each made tests fail.
+
+### 014. The delivery PIN
+**Status:** Accepted (generation and reading); Planned (delivering, T3.2). **Where:** `worker/lib/pin.ts`, `shared/status.ts` (`MAX_PIN_TRIES`), migrations.
+
+**Decision.** The PIN is 4 digits, made unbiased (values from 2^32 above the largest multiple of 10,000 are thrown away, not reduced with `%`). The customer sees it. The rider enters it. Five wrong tries lock the card (a database `CHECK` caps `pin_attempts` at 5). Delivering will use two atomic updates so that 20 parallel guesses check at most 5 (T3.2). The vendor can mark "delivered without PIN" with a reason (T4.x).
+
+**Consequences.** A locked card needs the vendor to confirm delivery. The PIN is a delivery proof for the vendor and a protection for the customer, not a secret that must survive an attacker with the customer's phone.
+
+### 015. A strict Content Security Policy from a static export
+**Status:** Accepted. **Where:** `scripts/csp.mjs`, `public/_headers`, ARCHITECTURE.md §10.
+
+**Context.** A static export contains inline scripts and cannot use per-request nonces.
+
+**Decision.** `yarn build` runs `next build`, then `scripts/csp.mjs`, which hashes every inline script in `out/**/*.html` and fills one real `Content-Security-Policy` header in `out/_headers`. It is a header, not a `<meta>` tag, because a meta tag ignores `frame-ancestors`. The policy is `default-src 'none'`, scripts from `'self'` plus hashes, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'none'`. `style-src-attr 'unsafe-inline'` is allowed only because the barrier and a few grids set styles in attributes. One policy covers `/*`, because the 404 page can be served at any address.
+
+**Consequences.** A bare `next build` skips the policy: always deploy with `yarn deploy:site`. A new third-party host (map tiles) needs adding in `buildCsp`. Geolocation is allowed for the page's own origin only.
+
+### 016. Secrets handling
+**Status:** Accepted. **Where:** `worker/.dev.vars` (git-ignored), ARCHITECTURE.md §6.
+
+**Decision.** `TOKEN_SECRET` lives in `worker/.dev.vars` locally and as a Wrangler secret in production (`yarn wrangler secret put TOKEN_SECRET -c worker/wrangler.jsonc`). It is never committed, never in the client, and never pasted into chat, docs or commit messages. Logs record error messages only: never tokens, request bodies, phone numbers or gate codes. The D1 `database_id` is not a secret.
+
+---
+
+## Data
+
+### 017. Three tables, with rules enforced by the database
+**Status:** Accepted. **Where:** `migrations/0001_cards.sql`, `0002_leads_counts.sql`, DATA_MODEL.md §1, §2.
+
+**Decision.** `cards` (one delivery), `vendor_leads` (opt-in), `daily_counts` (anonymous totals). The database itself refuses nonsense, as a safety net under the code: allowed statuses, field lengths, 13-digit phone numbers, a 2-hour window, latitude and longitude together or not at all, PIN of exactly four digits, attempts from 0 to 5, `DELIVERED` if and only if there is a delivery time and method, and a "no PIN" delivery must carry a reason. The status machine itself (who may move a card where) is in `shared/status.ts` as code.
+
+**Consequences.** A direct database edit that breaks a rule is rejected, which is how a mistaken `UPDATE ... SET status='DELIVERED'` was caught. `yarn try:status` exists to set all the fields a status needs together (031).
+
+### 018. Creating a pass is safe to repeat
+**Status:** Accepted. **Where:** `worker/db/cards.ts`, `worker/routes/cards.ts`, `lib/client/newPass.ts`, BACKEND_CONTRACT.md §2.
+
+**Context.** Phones on weak networks retry, and a lost reply must not create a second pass.
+
+**Decision.** `POST /api/cards` carries a client-made `requestId`, which has a `UNIQUE` index. The insert is `INSERT ... ON CONFLICT(request_id) DO NOTHING`, followed by a `SELECT`. A new card returns **201**. A repeat returns **200** with the **original** card and links, whatever the new body says. Fields the client must not control (`status`, `deliveryPin`, `id`, `version`, `expiresAt`) are ignored. The body is limited to 4 KB. The opt-in and the daily count are saved after the card and can never lose it.
+
+**Client rule.** The form reuses a `requestId` only while the details are unchanged. If the vendor edits anything after a failed send, a **new** `requestId` is used, because the server would otherwise return the old card and silently drop the edit. The browser gives up after 10 seconds and treats a failed fetch as offline.
+
+### 019. `version` for edits, and `seen` never changes it
+**Status:** Accepted (rule); edits Planned (T2.3 onward). **Where:** DATA_MODEL.md §3, BACKEND_CONTRACT.md §2.
+
+**Decision.** Every change except create, `seen`, deliver and growth sends the `version` it saw. A stale version returns `CONFLICT` with the fresh card, and nothing is overwritten. `POST /api/card/seen` (customer only) sets `buyer_seen_at` once, with `WHERE buyer_seen_at IS NULL`, and **does not** change `version` or `updated_at`.
+
+**Why.** If a customer merely opening the link raised `version`, the vendor's next save would be rejected for no real reason. Putting the "first time only" rule in the SQL makes the database enforce it, so two simultaneous opens cannot both pass a check-then-write.
+
+**`GET` never writes.** "Opened" is a separate `POST`, which the page sends once, and only while the tab is visible (029). Link-preview robots fetch pages before any person looks, and must not count.
+
+### 020. Retention: windows, expiry and cleanup
+**Status:** Accepted (rules); Planned (cron, T7.2). **Where:** `shared/windows.ts`, DATA_MODEL.md §5.
+
+**Decision.** A delivery window is always 2 hours, starts at most 14 days ahead, and must end in the future. `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. Expired cards are already rejected by `authorize`. An hourly Cron Trigger will purge them (T7.2). Any window change sets `expires_at` again and clears the pending reschedule request.
+
+**Consequences.** Until the cron exists, test cards in production persist. D1 Time Travel can still restore a deleted card for 7 days, and the privacy notice must say so.
+
+### 021. Vendor opt-in and anonymous counts
+**Status:** Accepted. **Where:** `vendor_leads`, `daily_counts`, `worker/db/cards.ts`, `app/new/NewPass.tsx`.
+
+**Decision.** The create form has an unticked box: "DropNod may message me on WhatsApp about new features. My number is saved for this only if I tick this box." Ticking it stores the vendor's number in `vendor_leads` with `consent_version` `v1` (bump it if the wording changes). `daily_counts` holds anonymous totals per Lagos day, with no names or numbers.
+
+**Open.** The opt-in has no privacy link yet, because the page does not exist (T7.x).
+
+### 022. Phone numbers: Nigerian mobiles, stored one way
+**Status:** Accepted. **Where:** `shared/phone.ts`.
+
+**Decision.** Only Nigerian mobile numbers are accepted (`234[789][01]\d{8}`). Any common way of typing one is accepted, and **stored as 234XXXXXXXXXX**. Display is `0803 123 4567`. The form spaces numbers that start with 0 as they are typed (4-3-4, at most 11 digits) and leaves other forms (`+234…`, `234…`) exactly as typed. A Call button always also shows the number as text, because `tel:` fails in some in-app browsers (024).
+
+**Reconsider if** vendors outside Nigeria appear.
+
+### 023. Time is Lagos time, by arithmetic
+**Status:** Accepted. **Where:** `shared/lagos.ts`, `worker/db/cards.ts` (`lagosDay`).
+
+**Decision.** Lagos is fixed at UTC+1 all year, so every date, window and "today" is plain arithmetic in `shared/lagos.ts`, independent of the phone's time zone. Windows are the six 2-hour slots from 8AM to 8PM, with ended ones hidden. Whether a window has passed is decided with the server's `serverNow`, never the phone's clock. A greeting follows Lagos time of day: morning before noon, afternoon until 5PM, evening after.
+
+**Consequences.** A phone set to another time zone still shows Lagos windows (tested). Daylight saving would break this, which does not apply to Lagos.
+
+---
+
+## WhatsApp and the browser
+
+### 024. WhatsApp is the delivery channel, and its browsers were tested
+**Status:** Accepted. **Where:** `docs/SPIKE_WHATSAPP.md`, DESIGN.md.
+
+**Context.** The plan depended on links opening somewhere that can read the link fragment, use storage and ask for location.
+
+**Decision and findings (T0.5, real phones).** WhatsApp chat, Status and business-message links all open in the phone's **default browser** on both iOS and Android, so storage, fragments and GPS behave as in Chrome or Safari. The only place that breaks anything is the **X app's browser**: it denies location immediately on both platforms, and `tel:` does not work on iPhone there. It also keeps its own storage, separate from the normal browser.
+
+**Consequences for the design.** A GPS-denied message that suggests opening the link in the normal browser; a Call button that also writes the number as text; "Save my link" so a vendor who made a pass inside X can get it back; links are plain `https://wa.me/...` anchors, which keep working in in-app browsers where scripted `window.open` calls are often blocked.
+
+### 025. The share panel and the message wording
+**Status:** Accepted. **Where:** `lib/client/share.ts`, `components/SharePanel.tsx`, DESIGN.md.
+
+**Decision.** After creating a pass the vendor sees three actions: **Send to customer** (primary), **Send to rider**, and **Save my link** (a WhatsApp message to the vendor's own number holding the private link). Each opens `https://wa.me/{number}?text=…` straight to the person if their number was given, or `https://wa.me/?text=…` so the vendor picks the contact. Links open in a new tab. A folded section shows all three links with Copy buttons, and if copying is blocked it selects the link and says "Press copy".
+
+**Wording.** Short paragraphs, with the link alone on the last line:
+
+```
+Good afternoon Tunde.
+
+Ada's Closet is sending your sneakers tomorrow, 2PM to 4PM.
+
+Please confirm here:
+https://…/c/#token
+```
+
+The greeting is chosen when the pass is created. Names are first names only. The day reads "today", "tomorrow" or "Fri 18 Dec". The rider message and the note to self follow the same layout.
+
+**Why.** WhatsApp shows paragraphs well and a link on its own line is easy to tap. Messages are built by pure functions with tests (encoding of `&`, `#`, `%`, emoji and newlines, with and without numbers).
+
+---
+
+## Interface
+
+### 026. The "Gate Pass" design direction
+**Status:** Accepted. **Where:** DESIGN.md, DESIGN_DIRECTIONS.md, `app/globals.css`, `components/`.
+
+**Decision.** The product looks like an estate gate pass: a card with dashed tear lines, a striped barrier that lifts on confirmation, stamps, and big verdict blocks. Type is Big Shoulders 800 for verdicts, times and codes, and Atkinson Hyperlegible 400 and 700 for text, both self-hosted (`next/font/local`, so the build needs no network). Icons are Phosphor, always imported with the `Icon` suffix from `@phosphor-icons/react/dist/ssr`. Copy is standard English: no Pidgin spellings. No gradients, glass, soft shadows, stock illustrations or emoji. Colour pairs measure at least 7.6:1. The design works for open streets and gated estates alike.
+
+**Why.** Everything in it is something people in Lagos already recognise, and it is distinctive without needing assets.
+
+### 027. Easy for anyone: sizes, text scaling, themes
+**Status:** Accepted. **Where:** DESIGN.md §2, `app/globals.css`.
+
+**Decision.** Targets are at least 56px tall. The type scale (16, 20, 30, 40, 64, 72, 96) is written in `rem`, so a larger browser text size scales everything; the page keeps 20px side padding so the text column does not shrink. Buttons in a row use `repeat(auto-fit, minmax(min(<rem>, 100%), 1fr))` so they stack at large text. Light and dark themes follow the phone, with explicit colours so neither is an afterthought. Movement stops under reduced-motion. Every card screen has loading, slow, offline, unavailable, conflict, rate-limited, server-down and window-passed states. The rule that the primary action is visible without scrolling is waived for `/new`, which is a long form.
+
+**How it is checked.** Browser tests at 360px and at 200% text assert no sideways scroll; screenshots in light and dark were reviewed for each screen, and real iPhone and Android screenshots drove several fixes (028).
+
+### 028. Form behaviour: live checks, our own tick and date box
+**Status:** Accepted. **Where:** `app/new/NewPass.tsx`, `lib/client/newPass.ts`, `components/DateField.tsx`, `app/globals.css`, DESIGN.md.
+
+**Decisions.**
+- **Errors follow what is typed.** A box's error first appears when the person leaves the box (never mid-word), or for every box after pressing "Create pass". From then on it re-checks on every keystroke and disappears the moment the value is valid. Errors are **derived** from what is typed, not stored, so they cannot go stale. A server error on a box clears as soon as that box is edited. Messages say what to do ("Enter your business name.").
+- **Our own tick box** (`.tick`). The browser's tick is drawn white on iPhone, which vanished on a light box in dark mode.
+- **Our own date box** (`DateField`). The phone's date control stays for picking, invisible and laid over the box, so a tap opens the phone's calendar. The text shown is ours and always reads `Wed 30 Dec 2026`. Phones otherwise write dates in their own order (`12/31/2026` against `31 Dec 2026`) and place the text differently in the box; iPhone Safari also draws a bare date box as a small pill.
+- **Phone spacing as typed** (022).
+- **Uncontrolled inputs** read with `FormData`; `useSyncExternalStore` for saved vendor details and a 30-second clock, so the static page hydrates without a mismatch.
+- **Saved on the device** (a convenience only): `dropnod:vendor` and `dropnod:passes` (up to 50, each with its private link), through helpers that never throw. If storage is blocked, the pass is still created and a notice tells the vendor to save their private link.
+
+### 029. The customer pass screen
+**Status:** Accepted. **Where:** `app/c/`, `components/CustomerPass.tsx`, `CardMessage.tsx`, `CodeBlock.tsx`, `lib/client/useCard.ts`, `lib/client/cardState.ts`, DESIGN.md.
+
+**Decisions.**
+- **One hook for all card screens.** `useCard(role)` reads the token from the address, loads `GET /api/card`, and returns loading, slow (after 5 seconds), unavailable, offline, timeout, server-down, rate-limited or ready. A genuine link for another role (the vendor's own link opened at `/c/`) is treated as unavailable and never rendered.
+- **"Unavailable" never says why.** Forged, expired, deleted, replaced and wrong-role links all show the same message, matching the server (012).
+- **The PIN appears only after confirming** (confirmed, or a new time requested), in large display type with a Copy button and "Give this to the rider only when you receive your parcel." This stops a customer reading the PIN out before saying yes.
+- **`seen` is sent once, and only while the page is visible.**
+- **Window passed** uses the server's time.
+- **Loading skeleton** has the same block layout as the loaded pass (about 1016px against 987px in testing), so the top does not move.
+- The Yes and new-time buttons, the location details and GPS arrive in T2.3 and T2.4.
+
+---
+
+## Process
+
+### 030. How the work is done: one task, one patch, tests that can fail
+**Status:** Accepted. **Where:** BUILD_PLAN.md, the whole repo.
+
+**Decisions.**
+- **One task at a time.** Each task is classified (logic, UI or mixed), planned in a few lines, agreed, built, then handed over with how to run it, its risks and a commit message. Joshua ticks the box in BUILD_PLAN.md himself.
+- **Docs move with the code.** When code changes, REQUIREMENTS, ARCHITECTURE, DATA_MODEL, DESIGN, BACKEND_CONTRACT, BUILD_PLAN and UI_SLICES are updated in the same patch, so they never disagree with the code.
+- **Delivered as patch files** made with `git diff --binary`, applied with `git apply`, and committed by Joshua. **No commit lists Claude as author or co-author.** Dependencies are added with `yarn add`, never inside a patch.
+- **Tests that can fail.** Security rules are tested by deliberately breaking the code and watching tests fail (loosen a phone rule, leak the PIN, let `GET` write, remove `IS NULL`). A test that has never failed has not proved anything.
+- **Checked on real code, not only in theory.** Each task is verified on a fresh archive with the patch applied (typecheck, lint, tests, build), and UI work is driven in a real browser against the real local Worker, in light, dark, 360px and 200% text.
+- **Say what was not verified.** Real phones, other browsers, Node 26 and deployed behaviour are listed each time they were not tested.
+- **Understand before committing.** For backend tasks Joshua asks for a plain-language walkthrough and a short quiz before committing.
+
+---
+
+### 031. Development-only tools never reach production
+**Status:** Accepted. **Where:** `lib/client/cardState.ts` (`demoState`), `lib/client/useCard.ts`, `scripts/`.
+
+**Decision.** To look at screens that are hard to reach, there are two development aids. `yarn try:status <STATUS>` sets the newest local card to a status, with the fields that status requires (`--place`, `--passed`, `--future`, `--note-only`), and touches only the local database. `/c/#demo-offline` and its siblings show message and loading screens, but only when `NODE_ENV` is not `production`, so the compiler removes them from the built site (checked by searching `out/`). `yarn try:create` and `yarn try:card` exercise a running API, and `yarn try:card` prints the private links of the card it makes.
+
+---
+
+## Changes of mind
+
+| What | Was | Became | Why |
+|---|---|---|---|
+| Commands | `npm`/`npx` | `yarn` only | Joshua's choice |
+| Google Fonts | `next/font/google` | `next/font/local` (self-hosted) | Build needs no network; no request to Google |
+| Icons | plain names (`House`) | `HouseIcon` etc. | Plain names are deprecated |
+| Template | `cacheComponents` on | removed | Not valid for a static export |
+| Copy | Pidgin considered | standard English | Joshua's choice |
+| Form errors | shown on submit | live, per box, after leaving it | Joshua asked for validation as you type |
+| Date box | the phone's own | our own `DateField` | Format and placement differed per phone |
+| Tick box | the browser's own | `.tick` | Invisible on iPhone in dark mode |
+| `FormEvent` | React `FormEvent` | `SubmitEvent` and `SyntheticEvent` | Deprecated type |
+| New-time request | shown only with a requested time | also with a note alone | A note-only request showed nothing |
+
+## Open items
+
+- Confirm `dropnod.pages.dev`, a domain and an X handle.
+- Node 26 compatibility, and the ESLint 10 peer warning.
+- The free plan's rate-limiting binding (T7.2).
+- The privacy page and its link from the opt-in; the landing page; `/` and `/v/` list.
+- The cron purge (T7.2). Until then, test cards in production persist.
+- A "may be out of date" state for offline after a page has loaded, and refresh on focus.
+- DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
+- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.2.

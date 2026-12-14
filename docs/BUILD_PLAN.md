@@ -104,8 +104,8 @@ This decides whether the product works at all.
   - Build: `GET /api/card` with one serializer per role (`worker/lib/serialize.ts`), `POST /api/card/seen` (customer only, first time only, no `version` change), and `worker/lib/auth.ts` (`Authorization: Pass <token>`, all bad tokens give the same `GONE`); `yarn try:card` shows which fields each role receives
   - Done when: Tests show the exact fields each role gets
   - Depends on: T1.2
-- [ ] **T2.2 Customer pass and states** (3h)
-  - Build: `useCard`, `/c/#`: loading, unavailable, question, window, rider, PIN with "give this only when you receive your parcel"
+- [x] **T2.2 Customer pass and states** (3h)
+  - Build: `lib/client/useCard.ts` (reads the link after `#`, sends it as `Authorization: Pass`, returns loading / slow / unavailable / offline / timeout / server-down / rate-limited / ready; tells the Worker `seen` once, only while the page is visible) and `/c/`: loading skeleton, unavailable, question, window, vendor and rider with Call buttons, PIN with "give this only when you receive your parcel". The Yes and new-time buttons arrive in T2.3. For looking at every screen locally: `yarn try:status` and `/c/#demo-…` (see ARCHITECTURE §9)
   - Done when: Loads without layout jumps; a bad link shows the unavailable screen
   - Depends on: T2.1, T0.3
 - [ ] **T2.3 One-tap confirm** (2h)

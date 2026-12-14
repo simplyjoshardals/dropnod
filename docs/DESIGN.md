@@ -102,6 +102,8 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `LinkButton` | A real link drawn as a button, opens in a new tab. Used for the WhatsApp buttons so they work in in-app browsers |
 | `CopyButton` | "Copy" beside a link; says "Copied". If the browser blocks copying, it selects the link and says "Press copy" |
 | `SharePanel` | The created state of `/new`: banner, three WhatsApp buttons, folded links, "Create another pass" |
+| `CardMessage` | Full-width block for a link that did not load: stop colour for an unavailable link (never says why), wait colour with "Try again" for offline, timeout, server down and rate limited |
+| `CustomerPass` | What `/c/` shows once loaded, and its matching loading skeleton (same height class of blocks, so nothing jumps) |
 | `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
 | `Skeleton` | A blank pass with the barrier down; no shimmer |
 | `Logbook` | Ruled rows: time, customer, badge |
@@ -135,6 +137,30 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | `/v/` | Gate logbook of today and upcoming | empty, partial, storage blocked |
 | `/v/#` | Pass, customer opened or not, rider add/swap, reschedule actions, share, opt-in | 5 statuses, PIN locked, delivered with or without PIN |
 | `/c/#` | Question, window, vendor, rider, two buttons, then location details, PIN, "Tell your vendor" | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
+
+**Every customer screen and how to see it locally.** Start `yarn dev:api` and `yarn dev`, make a pass at `/new`, open its customer link, then:
+
+| Screen | How |
+|---|---|
+| Awaiting reply | `yarn try:status AWAITING_BUYER` |
+| Confirmed, with PIN and raised barrier | `yarn try:status CONFIRMED` |
+| New time requested, with a time and a note | `yarn try:status RESCHEDULE_REQUESTED` |
+| New time requested, note only | `yarn try:status RESCHEDULE_REQUESTED --note-only` |
+| Delivered | `yarn try:status DELIVERED` |
+| Cancelled | `yarn try:status CANCELLED` |
+| That time has passed (awaiting or confirmed) | `yarn try:status AWAITING_BUYER --passed`, or `CONFIRMED --passed` |
+| Back to a window in the future | `yarn try:status AWAITING_BUYER --future` |
+| Today, tomorrow, or a later date in the heading | make passes for different days in `/new` |
+| No rider | make a pass without rider details |
+| Long names | make a pass with a long business name and item |
+| Loading, and slow after 5 seconds | `/c/#demo-loading`, `/c/#demo-slow` |
+| Offline, timeout, server down, rate limited, link not working | `/c/#demo-offline`, `demo-timeout`, `demo-server-down`, `demo-rate-limited`, `demo-unavailable` |
+| Real link problems | open `/c/` with no `#…`, with `#nonsense`, with a changed character in the link, or with the vendor or rider link (printed by `yarn try:card`) |
+| Offline for real | switch the phone to flight mode before opening the link |
+| Large text | raise the browser or phone text size to 200% |
+| Light and dark | switch the phone's theme |
+
+**`/c/#` as built in T2.2.** Header: "Delivery pass" and the pass number, then the status as a big heading (awaiting: "Can you receive your {item} {today, tomorrow or on Tue 15 Dec}?" with "From {vendor}."; confirmed: "You are confirmed"; new time requested; delivered; cancelled), then the Barrier (up only when confirmed or delivered). Then When (day large, window below), From (vendor name and a Call button that also writes the number), Your rider (first name and Call button, when there is one), and Your delivery PIN. The PIN is shown only while the delivery is confirmed or a new time is requested, in large display type with a Copy button and "Give this to the rider only when you receive your parcel." A requested new time shows above the original time. If the server's time is past the window end of a live pass, a notice says "That time has passed. Ask {vendor} for a new time." (the phone's clock is never used). The Yes and new-time buttons arrive in T2.3. While loading, a skeleton of the same blocks shows, with "Still loading. Your connection may be slow." after 5 seconds. A link for another role, a forged, expired or missing link, and an empty address all show the same "This link is not working" block, which never says why. Offline, timeout, server down and rate limited each have a plain message and "Try again". The page tells the Worker once that the customer opened the link, and only while the tab is visible, so a link-preview robot is not counted.
 | `/r/#` | Verdict, gate code, landmark, map, call, PIN entry | no rider details needed, no address, open street (no gate code: landmark takes the big box), wrong PIN, locked, not yet recorded |
 | `/privacy` | Plain text | default |
 | 404 | Stop-colour verdict block "WRONG GATE", barrier down, plain explanation, 56px "Go to DropNod home" button. `noindex` | default |

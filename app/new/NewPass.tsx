@@ -217,12 +217,12 @@ export function NewPass() {
       <h1 className="mt-4 font-display text-window leading-none uppercase">
         {created ? "Pass created" : "Fill the visitor’s pass"}
       </h1>
-      <Barrier state="down" className="-mr-[20px] mt-3 w-[calc(100%+20px)]" />
+      <Barrier state="down" className="mb-4 mt-3" />
 
       {created ? (
         <SharePanel created={created} onAnother={another} />
       ) : (
-        <form ref={formRef} onSubmit={onSubmit} onChange={(e) => refresh(e, false)} onBlur={(e) => refresh(e, true)} noValidate className="mt-2 rounded-pass border-2 border-ink bg-paper">
+        <form ref={formRef} onSubmit={onSubmit} onChange={(e) => refresh(e, false)} onBlur={(e) => refresh(e, true)} noValidate className="rounded-pass border-2 border-ink bg-paper">
           <fieldset disabled={sending} className="m-0 min-w-0 border-0 p-0">
             <PassBlock title="You">
               <Field

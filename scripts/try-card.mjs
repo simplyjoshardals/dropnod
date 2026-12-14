@@ -62,4 +62,6 @@ const forged = await call("/api/card", token(made.links.customer).slice(0, -2) +
 check(forged.status === 404, "a forged link gets 404");
 const none = await call("/api/card");
 check(none.status === 404, "no link at all gets 404");
+console.log("\nThe three links of this new card (add them to your site address, e.g. http://localhost:3000):");
+for (const [name, path] of Object.entries(made.links)) console.log(`  ${name.padEnd(9)} ${path}`);
 process.exit(failed ? 1 : 0);

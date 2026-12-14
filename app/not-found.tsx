@@ -23,7 +23,9 @@ export default function NotFound() {
         </h1>
       </section>
 
-      <Barrier state="down" className="-mr-5 mt-4 w-[calc(100%+1.25rem)]" />
+      <div className="px-5">
+        <Barrier state="down" className="mt-4" />
+      </div>
 
       <section className="flex flex-1 flex-col gap-6 px-5 pb-8 pt-4">
         <p className="text-lead">
