@@ -11,7 +11,7 @@ Each slice is UI plus the backend it needs, usable end to end. The core flow com
   - Done when: three working links are produced; a retry makes no duplicate; WhatsApp opens with the right message
 
 - [ ] **2. Customer confirms** (9h) **RISKY: GPS inside WhatsApp**
-  - Covers: `/c/#` (loading, unavailable, one-tap confirm, details, GPS denied or weak, PIN, stamp and lift, tell vendor), `GET /api/card`, `seen`, `confirm`
+  - Covers: `/c/#` (loading, unavailable, one-tap confirm, details, GPS denied or weak, PIN, barrier lift, vendor message button), `GET /api/card`, `seen`, `confirm`
   - Done when: confirming survives a reload; a customer link cannot do vendor actions; no GPS still works
 
 - [ ] **3. Rider delivers** (8h) **RISKY: PIN and field filtering**

@@ -1,6 +1,6 @@
 # DECISIONS.md: DropNod
 
-*Architecture decision records for everything built from T0.1 to T2.2 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+*Architecture decision records for everything built from T0.1 to T2.3 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
 
 **How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
 
@@ -46,6 +46,9 @@
 | **Process** | | |
 | 030 | How the work is done: one task, one patch, tests that can fail | Accepted |
 | 031 | Development-only tools never reach production | Accepted |
+| **Added later** | | |
+| 032 | One-tap confirm | Accepted |
+| 033 | One fact, once: the decluttered customer pass | Accepted |
 
 ---
 
@@ -242,7 +245,7 @@
 **Client rule.** The form reuses a `requestId` only while the details are unchanged. If the vendor edits anything after a failed send, a **new** `requestId` is used, because the server would otherwise return the old card and silently drop the edit. The browser gives up after 10 seconds and treats a failed fetch as offline.
 
 ### 019. `version` for edits, and `seen` never changes it
-**Status:** Accepted (rule); edits Planned (T2.3 onward). **Where:** DATA_MODEL.md §3, BACKEND_CONTRACT.md §2.
+**Status:** Accepted. Used by `confirm` since T2.3; the vendor's edits follow in T4.x. **Where:** DATA_MODEL.md §3, BACKEND_CONTRACT.md §2, `worker/db/cards.ts`.
 
 **Decision.** Every change except create, `seen`, deliver and growth sends the `version` it saw. A stale version returns `CONFLICT` with the fresh card, and nothing is overwritten. `POST /api/card/seen` (customer only) sets `buyer_seen_at` once, with `WHERE buyer_seen_at IS NULL`, and **does not** change `version` or `updated_at`.
 
@@ -318,7 +321,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 ### 026. The "Gate Pass" design direction
 **Status:** Accepted. **Where:** DESIGN.md, DESIGN_DIRECTIONS.md, `app/globals.css`, `components/`.
 
-**Decision.** The product looks like an estate gate pass: a card with dashed tear lines, a striped barrier that lifts on confirmation, stamps, and big verdict blocks. Type is Big Shoulders 800 for verdicts, times and codes, and Atkinson Hyperlegible 400 and 700 for text, both self-hosted (`next/font/local`, so the build needs no network). Icons are Phosphor, always imported with the `Icon` suffix from `@phosphor-icons/react/dist/ssr`. Copy is standard English: no Pidgin spellings. No gradients, glass, soft shadows, stock illustrations or emoji. Colour pairs measure at least 7.6:1. The design works for open streets and gated estates alike.
+**Decision.** The product looks like an estate gate pass: a card with dashed tear lines, a striped barrier that lifts on confirmation, and big verdict blocks. Type is Big Shoulders 800 for verdicts, times and codes, and Atkinson Hyperlegible 400 and 700 for text, both self-hosted (`next/font/local`, so the build needs no network). Icons are Phosphor, always imported with the `Icon` suffix from `@phosphor-icons/react/dist/ssr`. Copy is standard English: no Pidgin spellings. No gradients, glass, soft shadows, stock illustrations or emoji. Colour pairs measure at least 7.6:1. The design works for open streets and gated estates alike.
 
 **Why.** Everything in it is something people in Lagos already recognise, and it is distinctive without needing assets.
 
@@ -346,11 +349,12 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **Decisions.**
 - **One hook for all card screens.** `useCard(role)` reads the token from the address, loads `GET /api/card`, and returns loading, slow (after 5 seconds), unavailable, offline, timeout, server-down, rate-limited or ready. A genuine link for another role (the vendor's own link opened at `/c/`) is treated as unavailable and never rendered.
 - **"Unavailable" never says why.** Forged, expired, deleted, replaced and wrong-role links all show the same message, matching the server (012).
-- **The PIN appears only after confirming** (confirmed, or a new time requested), in large display type with a Copy button and "Give this to the rider only when you receive your parcel." This stops a customer reading the PIN out before saying yes.
+- **The PIN appears only after confirming**, in large display type with "Give this to the rider only when you receive your parcel." This stops a customer reading the PIN out before saying yes. (Where it sits, and when it shows, changed in 033.)
 - **`seen` is sent once, and only while the page is visible.**
 - **Window passed** uses the server's time.
-- **Loading skeleton** has the same block layout as the loaded pass (about 1016px against 987px in testing), so the top does not move.
-- The Yes and new-time buttons, the location details and GPS arrive in T2.3 and T2.4.
+- **Loading skeleton** is built from measurements of a real awaiting pass (heading of three lines; the blocks changed in 033), in `rem`, so the blocks sit where the real ones will and the page does not jump. A pass with a longer heading, no rider or a PIN block still ends at a different height, below the first screen.
+- **The barrier sits inside the card's side margins** on the pass and the not-found page (removed from the create page in 033), with the same 16px gap under it, so it never touches the border.
+- The Yes button arrived in T2.3 (032). The new-time button, the location details and GPS arrive in T4.3 and T2.4.
 
 ---
 
@@ -377,6 +381,51 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 ---
 
+## Added later
+
+### 032. One-tap confirm
+**Status:** Accepted (T2.3). **Where:** `worker/routes/card.ts`, `worker/db/cards.ts` (`confirmCard`), `worker/lib/body.ts`, `lib/client/confirm.ts`, `components/CustomerPass.tsx`, BACKEND_CONTRACT.md §2, DESIGN.md.
+
+**Context.** The customer's yes is the first real change a link-holder can make. It must be safe to repeat, must not overwrite what the vendor changed meanwhile, and must not wipe place details that T2.4 will save.
+
+**Decision.**
+- `POST /api/card/confirm` is for the customer link only. A tap sends just `{ version }`. The same endpoint will carry the place details in T2.4.
+- **One `UPDATE` decides.** It only matches if the `version` is still the one the customer saw, the status is still `AWAITING_BUYER` or `CONFIRMED`, and the window is still ahead. If nothing matched, the card is read again to say why: a newer `version` is `CONFLICT` (with the fresh card, nothing saved), anything else is `NOT_ALLOWED`.
+- **`COALESCE(new, old)` on every place field**, so a field that is not sent keeps its saved value. Empty text boxes count as not sent.
+- **A repeat yes is not an error.** Already confirmed with no new details returns the current card unchanged and does not move `version`. Two taps at once both end with the confirmed card.
+- **No yes for a time that is over.** The window must not have ended. The screen hides the button then, and the server refuses it too.
+- **Nothing animates before the server says yes.** Then the barrier lifts (600ms); with reduced motion the final state shows at once. There is no stamp (removed at the owner's request after seeing it on a phone).
+- **Failures are plain notices and the button stays**, because nothing was saved.
+- **The WhatsApp message to the vendor is optional and lives in the vendor's contact, with Call.** (The header and button wording below changed in 033.) Vendors have no other way to be told until their own screens exist, so the button stays, but it is not presented as a step: the pass is already confirmed. The message names the pass number. The header reads "No. KY3F" so it is not confused with the PIN. The heading on a confirmed pass is "You are confirmed". The awaiting sentence carries the time window (the When block is below the Yes button, and small phones must see the button without scrolling); the confirmed sentence does not, because the When block is right under it. Name boxes on `/new` ask the phone for capital letters (`autoCapitalize="words"`); names are shown as typed, because changing the case of a business name can break brands like iPhone Hub (found in review of the first phone screenshots).
+- **One shared body reader** (`worker/lib/body.ts`: 4 KB limit, JSON, Zod, field errors) is used by create and confirm, so later routes cannot forget a check.
+
+**Alternatives.** Allowing a yes after the window passed (rejected: misleads the rider); an error for a repeat yes (rejected: a second tab or a retry is normal on bad networks); a separate endpoint for place details (rejected: one confirm that carries optional details means a customer who leaves halfway has still confirmed).
+
+**Consequences.** The rule that the screen shows the PIN only after yes is still enforced by the screen, not the API (the customer's own link receives the PIN in every status). If that ever needs to be a server rule, change `toCustomerCard`.
+
+**Reconsider if** vendors want to confirm on a customer's behalf, or confirming needs more than one step.
+
+### 033. One fact, once: the decluttered customer pass
+**Status:** Accepted (design review after T2.3). **Where:** `components/CustomerPass.tsx`, `CodeBlock.tsx`, `app/new/NewPass.tsx`, `SharePanel.tsx`, DESIGN.md.
+
+**Context.** On a phone the delivery PIN sat below When, From and Your rider, although it is what the customer needs with the rider at the door. Day, time, vendor and phone number were each written twice.
+
+**Decision.**
+- **Day and time live in the header.** The separate When block is gone, except that a requested new time shows the old one as a single line under it.
+- **The PIN takes the Yes button's place,** straight under the barrier. No Copy button: it is read out.
+- **The PIN is hidden while a new time is requested,** because the server does not accept a PIN delivery from that status.
+- **Each number is written once,** with "Call" (and "WhatsApp" for a confirmed vendor) under it.
+- **A time that is over changes the heading,** so the pass neither asks a question with no button nor promises a past time. A confirmed customer keeps the PIN, since riders run late. The WhatsApp message then asks whether it is still coming, instead of saying "I have confirmed".
+- **Finished passes** show the header, barrier and vendor only.
+- **Screens say "delivery pass".** `/new` is headed "New delivery pass"; the "visitor's pass" idea stays a design metaphor.
+- **`/new`** has no barrier, and after creating, the green box is the only heading.
+
+**Consequences.** An awaiting customer still cannot see the PIN until they tap Yes, and cannot tap Yes after the window ends, although a rider may deliver with a PIN from the awaiting status. Decide this before the rider screen.
+
+**Reconsider if** real customers cannot find the time or the rider's number.
+
+---
+
 ## Changes of mind
 
 | What | Was | Became | Why |
@@ -391,6 +440,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 | Tick box | the browser's own | `.tick` | Invisible on iPhone in dark mode |
 | `FormEvent` | React `FormEvent` | `SubmitEvent` and `SyntheticEvent` | Deprecated type |
 | New-time request | shown only with a requested time | also with a note alone | A note-only request showed nothing |
+| Customer pass order | When, From, Rider, PIN | PIN under the barrier, time in the header | The PIN was far down and facts repeated |
 
 ## Open items
 
@@ -401,4 +451,4 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
-- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.2.
+- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3.

@@ -1,6 +1,10 @@
 import { Hono } from "hono";
+import { confirmSchema } from "../../shared/schemas";
+import { nextStatus } from "../../shared/status";
+import { confirmCard, hasLead } from "../db/cards";
 import { requireRole } from "../lib/auth";
-import { hasLead } from "../db/cards";
+import { readBody } from "../lib/body";
+import { apiError } from "../lib/errors";
 import { cardLinks } from "../lib/links";
 import { toCustomerCard, toRiderCard, toVendorCard } from "../lib/serialize";
 import { assertSecret } from "../lib/tokens";
@@ -38,4 +42,35 @@ card.post("/seen", async (c) => {
   const fresh = await c.env.DB.prepare("SELECT * FROM cards WHERE id = ?1").bind(auth.card.id).first<CardRow>();
   if (!fresh) throw new Error("card missing after seen"); // deleted a moment ago; the Worker answers 503
   return c.json(toCustomerCard(fresh, { now: nowSeconds() }));
+});
+
+// POST /api/card/confirm: the customer says yes (and, from T2.4, where the rider should stop).
+// Only the fields that are sent change. A stale `version` gets CONFLICT with the fresh card.
+card.post("/confirm", async (c) => {
+  const auth = await requireRole(c, ["c"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, confirmSchema);
+  if ("response" in body) return body.response;
+  const input = body.data;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  // Already cancelled, delivered, or waiting on a new time: yes is no longer possible.
+  if (nextStatus(row.status, "confirm") === null) return apiError(c, "NOT_ALLOWED");
+
+  // Tapping yes again (a second tab, a retry) with no new details changes nothing and is not an error.
+  const sendsDetails = [input.landmark, input.gateCode, input.instruction, input.lat].some((v) => v !== undefined);
+  if (row.status === "CONFIRMED" && !sendsDetails) return c.json(toCustomerCard(row, { now }));
+
+  // A confirmation for a time that is already over would only mislead the rider.
+  if (row.window_end <= now) return apiError(c, "NOT_ALLOWED");
+
+  const outcome = await confirmCard(c.env.DB, row.id, input, now);
+  if (outcome.result === "gone" || !outcome.card) return apiError(c, "GONE");
+  const customerCard = toCustomerCard(outcome.card, { now });
+  // Two taps at once: the other one won. If all this request wanted was "yes", it already is.
+  if (outcome.result === "conflict" && outcome.card.status === "CONFIRMED" && !sendsDetails) return c.json(customerCard);
+  if (outcome.result === "conflict") return c.json({ error: { code: "CONFLICT" }, card: customerCard }, 409);
+  if (outcome.result === "not-allowed") return apiError(c, "NOT_ALLOWED");
+  return c.json(customerCard);
 });

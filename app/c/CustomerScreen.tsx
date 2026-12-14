@@ -3,11 +3,12 @@
 import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
 import { CardMessage } from "@/components/CardMessage";
 import { CustomerPass, PassSkeleton } from "@/components/CustomerPass";
+import { confirmCard } from "@/lib/client/confirm";
 import { useCard } from "@/lib/client/useCard";
 import type { CustomerCard } from "@/shared/card";
 
 export function CustomerScreen() {
-  const { state, retry } = useCard<CustomerCard>("c", { markSeen: true });
+  const { state, retry, replace, token } = useCard<CustomerCard>("c", { markSeen: true });
 
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-10 pt-6">
@@ -16,7 +17,14 @@ export function CustomerScreen() {
         DropNod
       </p>
       {state.kind === "loading" && <PassSkeleton slow={state.slow} />}
-      {state.kind === "ready" && <CustomerPass card={state.card} />}
+      {state.kind === "ready" && (
+        <CustomerPass
+          card={state.card}
+          confirm={(version) => (token ? confirmCard(token, version) : Promise.resolve({ kind: "reload" as const }))}
+          onCard={replace}
+          onReload={retry}
+        />
+      )}
       {state.kind !== "loading" && state.kind !== "ready" && <CardMessage kind={state.kind} onRetry={retry} />}
       <noscript>
         <p className="mt-4 font-bold">DropNod needs JavaScript to show your delivery. Please turn it on, or open this link in another browser.</p>

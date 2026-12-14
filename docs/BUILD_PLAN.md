@@ -105,13 +105,13 @@ This decides whether the product works at all.
   - Done when: Tests show the exact fields each role gets
   - Depends on: T1.2
 - [x] **T2.2 Customer pass and states** (3h)
-  - Build: `lib/client/useCard.ts` (reads the link after `#`, sends it as `Authorization: Pass`, returns loading / slow / unavailable / offline / timeout / server-down / rate-limited / ready; tells the Worker `seen` once, only while the page is visible) and `/c/`: loading skeleton, unavailable, question, window, vendor and rider with Call buttons, PIN with "give this only when you receive your parcel". The Yes and new-time buttons arrive in T2.3. For looking at every screen locally: `yarn try:status` and `/c/#demo-…` (see ARCHITECTURE §9)
+  - Build: `lib/client/useCard.ts` (reads the link after `#`, sends it as `Authorization: Pass`, returns loading / slow / unavailable / offline / timeout / server-down / rate-limited / ready; tells the Worker `seen` once, only while the page is visible) and `/c/`: loading skeleton, unavailable, question with day and time, vendor and rider contacts with Call buttons, PIN with "give this only when you receive your parcel". The Yes button arrives in T2.3 and the new-time button in T4.3. For looking at every screen locally: `yarn try:status` and `/c/#demo-…` (see ARCHITECTURE §9)
   - Done when: Loads without layout jumps; a bad link shows the unavailable screen
   - Depends on: T2.1, T0.3
-- [ ] **T2.3 One-tap confirm** (2h)
-  - Build: `confirm` endpoint, stamp, barrier lift, reduced motion, "Tell your vendor"
+- [x] **T2.3 One-tap confirm** (2h)
+  - Build: `POST /api/card/confirm` (customer link only; `version` guard; `COALESCE` so saved details are never wiped; refused when cancelled, delivered, waiting on a new time or the window has ended; a repeat yes is not an error), the "Yes" button, the barrier lift (it animates by itself; reduced motion shows the final state), plain notices for offline, slow, too many tries, server problems and "This pass changed", and an optional "WhatsApp" button with Call in the vendor's contact. The "new time" button waits for T4.3
   - Done when: Survives reload; a stale version gets a conflict notice
-  - Depends on: T2.2
+  - Depends on: T2.j2
 - [ ] **T2.4 Where should the rider stop?** (3h) · RISKY
   - Build: Landmark first, gate code behind "Is there a gate or security?", instruction, optional GPS with denied and weak states
   - Done when: Saves with GPS denied; a second confirm wipes nothing
@@ -132,7 +132,7 @@ Mistakes here leak data or fake a delivery.
   - Done when: Wrong sixth try is locked; 20 parallel guesses check at most 5
   - Depends on: T2.1
 - [ ] **T3.3 PIN entry** (2h)
-  - Build: Number keypad, tries left, locked, "not yet recorded", stamp
+  - Build: Number keypad, tries left, locked, "not yet recorded"
   - Done when: Offline never shows success
   - Depends on: T3.1, T3.2
 
@@ -151,7 +151,7 @@ Many actions, familiar work.
   - Done when: Old rider link stops working
   - Depends on: T4.1
 - [ ] **T4.3 Customer asks for a new time** (2h)
-  - Build: Endpoint and form
+  - Build: Endpoint and form, and the "I need a new time" button on `/c/` beside Yes
   - Done when: Rider sees DO NOT LEAVE
   - Depends on: T2.3
 - [ ] **T4.4 Approve, decline, change window** (3h)

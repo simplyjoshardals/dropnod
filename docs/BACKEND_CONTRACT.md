@@ -54,7 +54,15 @@ No response contains a database column name, a token or a link, except the vendo
 
 **Create (`POST /api/cards`)** returns the vendor card with status **201**. Sending the same `requestId` again returns **200** and the *original* card and links, whatever the new body says, so a retry on a bad network never makes a second pass. The body is limited to 4 KB. Fields the client must not control (`status`, `deliveryPin`, `id`, `version`, `riderVersion`, `expiresAt`) are ignored. A window that has ended or is over 14 days away gives `INVALID_INPUT` with `fields.windowStart`. The vendor card has no PIN: only the customer sees it. Saving the opt-in and the daily count happen after the card is saved, and a failure there never loses the card.
 
-`confirm` replaces only the location fields it is sent, so the one-tap confirm never wipes saved details. Use `COALESCE(?n, column)` in that update.
+**Confirming (`POST /api/card/confirm`).** Customer token only (rider or vendor get `FORBIDDEN`). The body is `version` plus optional `landmark`, `gateCode`, `instruction`, and `lat` with `lng` (both or neither). An empty text box counts as not sent. The screen's one tap sends only `{ "version": n }`. Fields the customer must not control (`status`, `deliveryPin`, `id`, and so on) are ignored. The server decides in this order:
+
+1. The status must allow a yes (`AWAITING_BUYER` or `CONFIRMED`, from `shared/status.ts`). Cancelled, delivered, or waiting on a new time gives `NOT_ALLOWED` (409).
+2. Already `CONFIRMED` and no details sent: nothing to change, so it answers **200** with the current card, even from a stale page. A second tab or a retry is not an error and does not move `version`.
+3. The window must not have ended (`window_end > now`), or `NOT_ALLOWED`. A yes for a time that is over would only mislead the rider.
+4. One `UPDATE` does the work, and it only matches if the `version` is still the one the customer saw, the status is still open and the window is still ahead (`WHERE id = ? AND version = ? AND status IN ('AWAITING_BUYER','CONFIRMED') AND window_end > ?`). It sets `status = 'CONFIRMED'`, moves `version` on by one, and replaces only the fields that were sent, using `COALESCE(?n, column)`, so a one-tap confirm never wipes saved details.
+5. If nothing matched, the card is read again. A different `version` gives `CONFLICT` (409) with the fresh customer card in `card`, and nothing is saved. Exception: if the fresh card is already `CONFIRMED` and this request only wanted a yes (two taps at once), the answer is 200 with that card.
+
+A successful answer is the customer's card (the same fields as `GET`), so the screen can show it at once. It does not change `buyer_seen_at`, the PIN, the PIN tries or the window.
 
 **Retries from the form:** the browser makes `requestId` once and reuses it only while the details are unchanged. If the vendor edits anything after a failed send, a new `requestId` is made, because the server answers a repeated id with the original card and would silently drop the edit. The browser gives up after 10 seconds (`TIMEOUT`) and treats a failed fetch as `OFFLINE`.
 

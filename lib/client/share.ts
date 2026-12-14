@@ -7,6 +7,8 @@ export interface ShareCard {
   item: string;
   windowStart: number;
   rider: { name: string; phone: string } | null;
+  /** The pass number (e.g. KY3F), so a vendor with many deliveries can tell which one a message is about. */
+  passNo?: string;
 }
 
 /** "Good morning" before noon, "Good afternoon" until 5PM, then "Good evening". Lagos time. */
@@ -46,6 +48,22 @@ export function riderMessage(card: ShareCard, link: string, now: number): string
     `${greeting(now)}${who ? ` ${who}` : ""}.`,
     `Delivery for ${firstName(card.buyerName)} from ${card.vendorName}, ${when(card, now)}.`,
     `Open this when you are on your way:\n${link}`,
+  );
+}
+
+/** From the customer to the vendor, once they have confirmed. `now` is the server's time, so "tomorrow" is right. */
+export function vendorReplyMessage(card: ShareCard, now: number): string {
+  return lines(
+    `${greeting(now)}.`,
+    `This is ${firstName(card.buyerName)}. I have confirmed my ${card.item} for ${when(card, now)}${card.passNo ? ` (pass ${card.passNo.toUpperCase()})` : ""}.`,
+  );
+}
+
+/** From the customer to the vendor when the time has passed. It does not say "confirmed": they may never have tapped Yes. */
+export function vendorLateMessage(card: ShareCard, now: number): string {
+  return lines(
+    `${greeting(now)}.`,
+    `This is ${firstName(card.buyerName)}. The time for my ${card.item} has passed (${when(card, now)}${card.passNo ? `, pass ${card.passNo.toUpperCase()}` : ""}). Is it still coming?`,
   );
 }
 

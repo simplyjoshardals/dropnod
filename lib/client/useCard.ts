@@ -49,6 +49,14 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
     setAttempt((n) => n + 1);
   }, []);
 
+  /** Put a newer card on screen (after a confirm, or a conflict) without going back to loading. */
+  const replace = useCallback(
+    (card: C) => {
+      if (token) setResult({ token, attempt, state: { kind: "ready", card } });
+    },
+    [token, attempt],
+  );
+
   // Development only (removed from the production build): `#demo-offline` and friends show a message screen.
   const demo = process.env.NODE_ENV !== "production" && hash ? demoState(hash) : null;
 
@@ -74,5 +82,5 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
     return () => document.removeEventListener("visibilitychange", send);
   }, [options.markSeen, ready, token]);
 
-  return { state, retry };
+  return { state, retry, replace, token: token ?? null };
 }

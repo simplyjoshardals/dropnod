@@ -145,7 +145,7 @@ app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
 components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 app/new/              # /new: page.tsx (server) and NewPass.tsx (the form, client)
-lib/client/           # api.ts (fetch with 10s timeout), storage.ts (safe localStorage), newPass.ts (form checks, request-id rule, failure wording), share.ts (WhatsApp message wording and wa.me links), cardState.ts (link from the address, response to screen state), useCard.ts (loads the card for a link; `authed()` in api.ts sends the token in a header)
+lib/client/           # api.ts (fetch with 10s timeout), storage.ts (safe localStorage), newPass.ts (form checks, request-id rule, failure wording), share.ts (WhatsApp message wording and wa.me links), cardState.ts (link from the address, response to screen state), useCard.ts (loads the card for a link; `replace()` puts a newer card on screen; `authed()` in api.ts sends the token in a header, with an optional JSON body), confirm.ts (the one-tap call and what its answer means for the screen)
 shared/               # used by page and Worker: schemas.ts (Zod request bodies), phone.ts (normalising, display and as-you-type spacing of Nigerian numbers), status.ts (status rules), windows.ts (window and expiry rules), lagos.ts (Lagos days and window labels), card.ts (response types)
 worker/
   env.d.ts            # types the TOKEN_SECRET secret (not in wrangler.jsonc)
@@ -153,9 +153,9 @@ worker/
   wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
   routes/             # one file per role
   routes/cards.ts     # POST /api/cards (no token)
-  routes/card.ts      # GET /api/card, POST /api/card/seen (token routes; more actions join it in later tasks)
-  db/cards.ts         # the SQL for cards, leads and counts
-  lib/                # tokens, auth (header to card and role), links, pin, errors, serialize (vendor, customer, rider: each written out field by field), types; rate limit later
+  routes/card.ts      # GET /api/card, POST /api/card/seen, POST /api/card/confirm (token routes; more actions join it in later tasks)
+  db/cards.ts         # the SQL for cards, leads and counts (createCard, confirmCard, hasLead)
+  lib/                # tokens, auth (header to card and role), body (read and check a JSON body, 4 KB limit), links, pin, errors, serialize (vendor, customer, rider: each written out field by field), types; rate limit later
   db/                 # queries
 functions/api/        # forwards /api/* to the Worker (own tsconfig.json, so editors find the Cloudflare types)
 migrations/           # D1 SQL

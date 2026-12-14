@@ -78,11 +78,13 @@ Implementation (`components/Barrier.tsx`): fixed 112px height so nothing shifts;
 
 | Card state | Customer sees | Rider sees | Colour |
 |---|---|---|---|
-| Awaiting | WILL YOU BE AT HOME? | NO REPLY YET: call first | wait |
-| Confirmed | YOU'RE EXPECTED | GO | go |
+| Awaiting | CAN YOU RECEIVE YOUR {ITEM}? | NO REPLY YET: call first | wait |
+| Confirmed | YOU ARE CONFIRMED | GO | go |
 | Reschedule requested | NEW TIME REQUESTED | DO NOT LEAVE | stop |
 | Delivered | DELIVERED | DELIVERED | go |
 | Cancelled | CANCELLED | DO NOT LEAVE | stop |
+
+On the customer pass the verdict is the heading, in ink; the barrier and the words carry the state. A live pass whose time is over reads THAT TIME HAS PASSED.
 
 Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 
@@ -93,15 +95,14 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `Button` | At least 56px tall, icon + verb. `primary` (solid), `secondary` (2px border), `danger` (stop colour). While sending: label changes to "Sending…", width fixed |
 | `Field` | Label above, 56px input, 2px border, error below with a warning icon. Never placeholder as label |
 | `PassBlock` | Paper section separated by dashed tear lines |
-| `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button |
-| `Stamp` | Rotated bordered word: CONFIRMED, DELIVERED. With or without PIN is written inside |
+| `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button (left out for the customer's PIN, which is read out) |
 | `Badge` | Used only in the logbook: icon + word |
 | `Dialog` | Native `<dialog>`, for cancel and delete only |
 | `Notice` | Inline full-width bar for offline, conflict and errors. No floating toasts |
 | `ChoiceButtons` | Real radio buttons drawn as large buttons in a fieldset with a legend. Used for day and time window. Times in the display font. Columns stack when text is large |
 | `LinkButton` | A real link drawn as a button, opens in a new tab. Used for the WhatsApp buttons so they work in in-app browsers |
 | `CopyButton` | "Copy" beside a link; says "Copied". If the browser blocks copying, it selects the link and says "Press copy" |
-| `SharePanel` | The created state of `/new`: banner, three WhatsApp buttons, folded links, "Create another pass" |
+| `SharePanel` | The created state of `/new`: a green box that is the page heading, three WhatsApp buttons, folded links, "Create another pass" |
 | `CardMessage` | Full-width block for a link that did not load: stop colour for an unavailable link (never says why), wait colour with "Try again" for offline, timeout, server down and rate limited |
 | `CustomerPass` | What `/c/` shows once loaded, and its matching loading skeleton (same height class of blocks, so nothing jumps) |
 | `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
@@ -127,7 +128,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | Screen | Content | Its own states |
 |---|---|---|
 | `/` | A pass that prints the customer name as you type, then "Make this pass" | default |
-| `/new` | "Fill the visitor's pass", in four parts. You (business name, WhatsApp number, both remembered on this device). The customer (name, item; number folded away). When (Today preselected, or Tomorrow, or Other day with a date up to 14 days ahead; then six two-hour windows from 8AM to 8PM, with ended ones hidden; defaults to Tomorrow when nothing is left today). The rider (folded away). Then the opt-in tick (unticked) and "Create pass". All times are Lagos time. The created state is the share panel: "Send to customer" (primary, opens the customer's chat when their number was given, otherwise WhatsApp's contact picker), "Send to rider" (same rule), "Save my link" (sends the private vendor link to the vendor's own number), each with one line saying where it goes, then a folded "Show or copy the links" with a Copy button per link, then "Create another pass" | empty, field errors, sending, send failed (offline, timeout, server), created, storage blocked |
+| `/new` | "New delivery pass" (no barrier: it would never move here), in four parts. You (business name, WhatsApp number, both remembered on this device). The customer (name, item; number folded away). When (Today preselected, or Tomorrow, or Other day with a date up to 14 days ahead; then six two-hour windows from 8AM to 8PM, with ended ones hidden; defaults to Tomorrow when nothing is left today). The rider (folded away). Then the opt-in tick (unticked) and "Create pass". All times are Lagos time. The created state is the share panel: "Send to customer" (primary, opens the customer's chat when their number was given, otherwise WhatsApp's contact picker), "Send to rider" (same rule), "Save my link" (sends the private vendor link to the vendor's own number), each with one line saying where it goes, then a folded "Show or copy the links" with a Copy button per link, then "Create another pass" | empty, field errors, sending, send failed (offline, timeout, server), created, storage blocked |
 
 **Form validation (`/new`).** Errors follow what is typed. A box's error first shows when the person leaves the box (never mid-word), or for every box after a press of "Create pass". From then on it re-checks on every keystroke and disappears the moment the value is valid, with no need to submit. The bar above the button ("Some details need fixing. Check the boxes marked above.") appears only after a press of "Create pass" and disappears when nothing is wrong. A server error on a box clears as soon as that box is edited. A fold that opened to show an error stays open.
 
@@ -136,7 +137,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 **Number boxes (`/new`).** Numbers that start with 0 are spaced as they are typed, as `0803 123 4567` (4-3-4, at most 11 digits), and the cursor stays where the person is typing, also when editing in the middle. Pasted numbers with dashes or brackets are re-spaced. Numbers typed in another form (`+234…`, `234…`, `803…`) are left exactly as typed, and are accepted. The server still receives and stores only the normalised `234…` form.
 | `/v/` | Gate logbook of today and upcoming | empty, partial, storage blocked |
 | `/v/#` | Pass, customer opened or not, rider add/swap, reschedule actions, share, opt-in | 5 statuses, PIN locked, delivered with or without PIN |
-| `/c/#` | Question, window, vendor, rider, two buttons, then location details, PIN, "Tell your vendor" | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
+| `/c/#` | Question with day and time, buttons or PIN, then location details, vendor and rider contacts | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
 
 **Every customer screen and how to see it locally.** Start `yarn dev:api` and `yarn dev`, make a pass at `/new`, open its customer link, then:
 
@@ -144,6 +145,9 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 |---|---|
 | Awaiting reply | `yarn try:status AWAITING_BUYER` |
 | Confirmed, with PIN and raised barrier | `yarn try:status CONFIRMED` |
+| Tap Yes for real (the barrier lifts) | `yarn try:status AWAITING_BUYER --future`, reload, tap "Yes, I can receive it". Run it again to try once more |
+| "This pass changed" notice | open the link in two tabs, then in a terminal: `yarn wrangler d1 execute dropnod --local -c worker/wrangler.jsonc --command "UPDATE cards SET version = version + 1"`, then tap Yes in a tab that was already open |
+| "Not confirmed yet" (offline) | open the link, switch on flight mode, tap Yes |
 | New time requested, with a time and a note | `yarn try:status RESCHEDULE_REQUESTED` |
 | New time requested, note only | `yarn try:status RESCHEDULE_REQUESTED --note-only` |
 | Delivered | `yarn try:status DELIVERED` |
@@ -160,10 +164,24 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | Large text | raise the browser or phone text size to 200% |
 | Light and dark | switch the phone's theme |
 
-**`/c/#` as built in T2.2.** Header: "Delivery pass" and the pass number, then the status as a big heading (awaiting: "Can you receive your {item} {today, tomorrow or on Tue 15 Dec}?" with "From {vendor}."; confirmed: "You are confirmed"; new time requested; delivered; cancelled), then the Barrier (up only when confirmed or delivered). Then When (day large, window below), From (vendor name and a Call button that also writes the number), Your rider (first name and Call button, when there is one), and Your delivery PIN. The PIN is shown only while the delivery is confirmed or a new time is requested, in large display type with a Copy button and "Give this to the rider only when you receive your parcel." A requested new time shows above the original time. If the server's time is past the window end of a live pass, a notice says "That time has passed. Ask {vendor} for a new time." (the phone's clock is never used). The Yes and new-time buttons arrive in T2.3. While loading, a skeleton of the same blocks shows, with "Still loading. Your connection may be slow." after 5 seconds. A link for another role, a forged, expired or missing link, and an empty address all show the same "This link is not working" block, which never says why. Offline, timeout, server down and rate limited each have a plain message and "Try again". The page tells the Worker once that the customer opened the link, and only while the tab is visible, so a link-preview robot is not counted.
+**`/c/#` as built in T2.2.** Order: header, barrier, what is needed now, contacts. The header holds "Delivery pass", the pass number ("No. KY3F", so it is not mistaken for the PIN), the status as a big heading, and one short line. The word on every screen is "delivery pass"; "visitor's pass" is only the idea behind the design, not wording. When the customer is being asked, or has confirmed, the day and time sit large in the header ("Today, 2PM to 4PM") and are not repeated lower down. Each fact appears once.
+
+| Pass | Heading and line under it | Below the barrier |
+|---|---|---|
+| Awaiting | "Can you receive your {item}?", day and time, then date (today and tomorrow only) and "From {vendor}" | Yes button, vendor, rider |
+| Confirmed | "You are confirmed", day and time, then "Your {item}" | PIN, rider, vendor |
+| New time requested | "New time requested", "Waiting for {vendor} to answer." | Time asked for (with the old time as one line under it), vendor, rider |
+| Delivered | "Delivered", "Your {item} has arrived." | Vendor |
+| Cancelled | "Cancelled", "{vendor} cancelled this delivery." | Vendor |
+| Time over (awaiting) | "That time has passed", "Your {item} was set for {day}, {window}." and a notice to ask {vendor} for a new time | Vendor (with WhatsApp), rider |
+| Time over (confirmed) | Same heading and line | PIN with a notice under it (keep it ready if the rider is still coming), rider, vendor |
+
+A contact is the name, the number written once as selectable text, and a "Call" button (the number stays readable where `tel:` fails). The rider is labelled "your rider" and shows first name only. The PIN is shown only while the delivery is confirmed, in large display type with no Copy button, above "Give this to the rider only when you receive your parcel." It is hidden while a new time is requested, because a rider cannot deliver then. "The time is over" uses the server's time, never the phone's clock. The new-time button arrives in T4.3. The PIN and the heading shrink with the screen width, so large text does not clip them. While loading, a skeleton of the same blocks shows, with "Still loading. Your connection may be slow." after 5 seconds. A link for another role, a forged, expired or missing link, and an empty address all show the same "This link is not working" block, which never says why. Offline, timeout, server down and rate limited each have a plain message and "Try again". The page tells the Worker once that the customer opened the link, and only while the tab is visible, so a link-preview robot is not counted.
 | `/r/#` | Verdict, gate code, landmark, map, call, PIN entry | no rider details needed, no address, open street (no gate code: landmark takes the big box), wrong PIN, locked, not yet recorded |
 | `/privacy` | Plain text | default |
 | 404 | Stop-colour verdict block "WRONG GATE", barrier down, plain explanation, 56px "Go to DropNod home" button. `noindex` | default |
+
+**`/c/#` as built in T2.3.** While the pass is awaiting and its time has not passed, a tear-line block under the barrier holds one 56px button, "Yes, I can receive it" (house icon), so it is visible without scrolling. There is no "I need a new time" button yet (T4.3). While sending, the label becomes "Confirming…", the button keeps its width and cannot be tapped twice. Nothing animates until the server says yes. Then the barrier lifts (600ms, `transform` only); with reduced motion it shows its final state. There is no stamp. After a reload the pass shows the barrier up at once. The PIN block takes the Yes button's place in the same update. While the pass is confirmed, the vendor's contact also has a "WhatsApp" button (under Call on a narrow phone). It is optional and not a step: the pass is already confirmed. It opens the vendor's chat with a short message: "Good morning.⏎⏎This is Tunde. I have confirmed my sneakers for today, 2PM to 4PM (pass KY3F)." (the pass number tells a busy vendor which delivery it is; no link, no PIN). Failures show a plain `Notice` above the button and the button stays, because nothing was saved: offline ("Not confirmed yet. Check your internet, then tap Yes again."), too slow, too many tries, server problem, and "This pass changed. Check the new details, then tap Yes again." when the vendor changed something while the page was open (the new details are already on screen). If the pass was cancelled, delivered or its time passed in the meantime, the screen reloads and shows the real state. Once the time has passed, that button is also shown to an awaiting customer, and the message asks instead of confirming: "This is Tunde. The time for my sneakers has passed (today, 2PM to 4PM, pass KY3F). Is it still coming?"
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 
@@ -171,8 +189,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 
 | Moment | Motion | Time |
 |---|---|---|
-| Confirmation saved | CONFIRMED stamp lands, then barrier lifts | 250ms, then 600ms, `cubic-bezier(.2,.8,.2,1)` |
-| Delivered | DELIVERED stamp lands | 250ms |
+| Confirmation saved | Barrier lifts | 600ms, `cubic-bezier(.2,.8,.2,1)` |
 | Landing | Name prints onto the pass | per keystroke |
 | Everything else | None | |
 

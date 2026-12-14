@@ -184,7 +184,7 @@ SET status='CONFIRMED', landmark=COALESCE(?3,landmark), gate_code=COALESCE(?4,ga
     instruction=COALESCE(?5,instruction), lat=COALESCE(?6,lat), lng=COALESCE(?7,lng),
     version=version+1, updated_at=unixepoch()
 WHERE id=?1 AND version=?2 AND status IN ('AWAITING_BUYER','CONFIRMED')
-  AND expires_at > unixepoch();
+  AND window_end > ?8;   -- built in T2.3 (worker/db/cards.ts); the link check already refuses expired cards
 
 -- Vendor swaps rider
 UPDATE cards
@@ -283,16 +283,16 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 
 - [x] Change the card ID in A's token to B's: rejected.
 - [x] Change `.c.` to `.v.` in a buyer token: rejected. *(covered by `tests/worker/card.test.ts` (T2.1 read) and `tokens.test.ts`)*
-- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` with rider and vendor tokens is rejected (T2.1); the other actions arrive in T2.3 to T4.x)*
+- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; the other actions arrive in T3.x and T4.x)*
 - [x] Rider response JSON contains no `delivery_pin` or `vendor_phone`. *(covered (T2.1))*
 - [x] Buyer response contains no buyer or vendor link, and no `buyer_phone`. *(covered (T2.1))*
 - [ ] A card without a buyer phone saves, and the rider page shows no call button.
 - [ ] After a rider swap, the old rider link cannot read or deliver. *(reading is covered (T2.1); delivering arrives in T3.2)*
 - [ ] Five wrong PINs, then the correct one: still locked.
 - [ ] Send 20 wrong PINs in parallel: at most 5 are checked.
-- [ ] Add `"status":"DELIVERED"` to a buyer request: rejected.
-- [ ] Save with an old `version`: conflict, nothing overwritten.
-- [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen arrives in T2.2)*
+- [ ] Add `"status":"DELIVERED"` to a buyer request: rejected. *(partly: on `confirm` the extra fields are ignored and the status stays as it should (T2.3); the other buyer actions arrive in T4.3)*
+- [ ] Save with an old `version`: conflict, nothing overwritten. *(partly: `confirm` (T2.3); the vendor saves arrive in T4.x)*
+- [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen was built in T2.2)*
 - [ ] Open all three pages without acting: status unchanged. *(API side covered (T2.1): a read changes nothing; the pages arrive later)*
 - [ ] Run the cron: expired cards go, others and leads stay.
 - [ ] Worker logs contain no tokens, phone numbers or gate codes.

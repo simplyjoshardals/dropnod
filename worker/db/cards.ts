@@ -91,3 +91,60 @@ export async function hasLead(db: D1Database, phone: string): Promise<boolean> {
   const row = await db.prepare("SELECT 1 AS found FROM vendor_leads WHERE phone = ?1").bind(phone).first();
   return row !== null;
 }
+
+export interface ConfirmInput {
+  version: number;
+  landmark?: string;
+  gateCode?: string;
+  instruction?: string;
+  lat?: number;
+  lng?: number;
+}
+
+/**
+ * The customer says yes. One UPDATE does everything, and it only matches if the card is still the
+ * version the customer saw, still open for confirming, and the window has not ended. If nothing
+ * matched, the card is read again to say why.
+ *
+ * Each place field uses COALESCE(new, old): a field that was not sent keeps what is saved, so a
+ * one-tap confirm can never wipe details saved earlier.
+ */
+export async function confirmCard(
+  db: D1Database,
+  id: string,
+  input: ConfirmInput,
+  now: number,
+): Promise<{ result: "confirmed" | "conflict" | "not-allowed" | "gone"; card: CardRow | null }> {
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'CONFIRMED',
+              landmark = COALESCE(?1, landmark),
+              gate_code = COALESCE(?2, gate_code),
+              instruction = COALESCE(?3, instruction),
+              lat = COALESCE(?4, lat),
+              lng = COALESCE(?5, lng),
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?6 AND version = ?7
+          AND status IN ('AWAITING_BUYER', 'CONFIRMED')
+          AND window_end > ?8`,
+    )
+    .bind(
+      input.landmark ?? null,
+      input.gateCode ?? null,
+      input.instruction ?? null,
+      input.lat ?? null,
+      input.lng ?? null,
+      id,
+      input.version,
+      now,
+    )
+    .run();
+
+  const card = await db.prepare("SELECT * FROM cards WHERE id = ?1").bind(id).first<CardRow>();
+  if (!card) return { result: "gone", card: null };
+  if (update.meta.changes === 1) return { result: "confirmed", card };
+  // Nothing matched: a newer version means the customer's screen is out of date; anything else is a rule.
+  return { result: card.version !== input.version ? "conflict" : "not-allowed", card };
+}

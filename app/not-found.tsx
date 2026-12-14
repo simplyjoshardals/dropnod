@@ -40,7 +40,7 @@ export default function NotFound() {
           Go to DropNod home
         </Link>
         <p className="mt-auto flex items-center gap-2 text-ink-soft">
-          <SecurityCameraIcon aria-hidden="true" weight="fill" size={20} />
+          <SecurityCameraIcon aria-hidden="true" weight="bold" size={20} />
           DropNod
         </p>
       </section>

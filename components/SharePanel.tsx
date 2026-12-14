@@ -37,10 +37,10 @@ export function SharePanel({ created, onAnother }: { created: Created; onAnother
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3 rounded-pass bg-go p-4 font-bold text-on-go">
+      <h1 className="flex items-center gap-3 rounded-pass bg-go p-4 font-bold text-on-go">
         <CheckCircleIcon aria-hidden="true" weight="fill" size={32} className="shrink-0" />
         Your pass for {firstName(card.buyerName)} is ready.
-      </div>
+      </h1>
 
       {!created.storageOk && (
         <Notice>This browser does not let us save on this device. Send your private link to yourself now. It is the only way back to this pass.</Notice>

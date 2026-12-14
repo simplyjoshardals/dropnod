@@ -3,7 +3,6 @@
 import { SecurityCameraIcon, TicketIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { type SubmitEvent, type SyntheticEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Barrier } from "@/components/Barrier";
 import { Button } from "@/components/Button";
 import { ChoiceButtons } from "@/components/ChoiceButtons";
 import { DateField } from "@/components/DateField";
@@ -210,17 +209,17 @@ export function NewPass() {
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pt-6 pb-12">
       <p className="flex items-center gap-2 font-bold">
-        <SecurityCameraIcon aria-hidden="true" weight="fill" size={22} />
+        <SecurityCameraIcon aria-hidden="true" weight="bold" size={26} />
         <Link href="/">DropNod</Link>
       </p>
 
-      <h1 className="mt-4 font-display text-window leading-none uppercase">
-        {created ? "Pass created" : "Fill the visitor’s pass"}
-      </h1>
-      <Barrier state="down" className="mb-4 mt-3" />
+      {/* Once the pass exists, the share panel's green box is the heading. */}
+      {!created && <h1 className="mb-4 mt-4 font-display text-window leading-none uppercase">New delivery pass</h1>}
 
       {created ? (
-        <SharePanel created={created} onAnother={another} />
+        <div className="mt-4">
+          <SharePanel created={created} onAnother={another} />
+        </div>
       ) : (
         <form ref={formRef} onSubmit={onSubmit} onChange={(e) => refresh(e, false)} onBlur={(e) => refresh(e, true)} noValidate className="rounded-pass border-2 border-ink bg-paper">
           <fieldset disabled={sending} className="m-0 min-w-0 border-0 p-0">
@@ -230,6 +229,7 @@ export function NewPass() {
                 label="Your business name"
                 name="vendorName"
                 autoComplete="organization"
+                autoCapitalize="words"
                 defaultValue={defaults?.name}
                 error={errors.vendorName}
               />
@@ -247,7 +247,7 @@ export function NewPass() {
             </PassBlock>
 
             <PassBlock title="The customer">
-              <Field label="Customer’s name" name="buyerName" autoComplete="off" error={errors.buyerName} />
+              <Field label="Customer’s name" name="buyerName" autoComplete="off" autoCapitalize="words" error={errors.buyerName} />
               <Field
                 label="What are you sending?"
                 hint="Example: Ankara dress"
@@ -321,7 +321,7 @@ export function NewPass() {
             <PassBlock>
               <Fold summary="Add the rider (optional)" forceOpen={Boolean(errors.riderName || errors.riderPhone)}>
                 <p className="text-ink-soft">You can also add or change the rider later.</p>
-                <Field label="Rider’s name" optional name="riderName" autoComplete="off" error={errors.riderName} />
+                <Field label="Rider’s name" optional name="riderName" autoComplete="off" autoCapitalize="words" error={errors.riderName} />
                 <Field
                   label="Rider’s number"
                   optional
