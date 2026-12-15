@@ -1,14 +1,16 @@
 "use client";
 
-import { HouseLineIcon, PhoneIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDownIcon, HouseLineIcon, PhoneIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 import { Barrier } from "@/components/Barrier";
 import { Button, buttonClasses } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
+import { DIRECTIONS_ID, DirectionsBlock, hasDirections } from "@/components/DirectionsBlock";
 import { LinkButton } from "@/components/LinkButton";
 import { Notice } from "@/components/Notice";
 import { PassBlock } from "@/components/PassBlock";
 import { CONFIRM_MESSAGES, type ConfirmOutcome } from "@/lib/client/confirm";
+import type { Directions, SaveOutcome } from "@/lib/client/details";
 import { firstName, vendorLateMessage, vendorReplyMessage, whatsappUrl } from "@/lib/client/share";
 import type { CustomerCard } from "@/shared/card";
 import { restingBarrier } from "@/shared/barrier";
@@ -55,17 +57,19 @@ function ContactBlock({ name, role, phone, message }: { name: string; role?: str
 
 /**
  * What the customer sees once their link has loaded, and the one-tap "Yes".
- * `confirm` makes the call and says what happened; `onCard` puts a newer card on screen; `onReload`
+ * `confirm` and `saveDetails` make the calls and say what happened; `onCard` puts a newer card on screen; `onReload`
  * loads the real state again when a yes is no longer possible.
  */
 export function CustomerPass({
   card,
   confirm,
+  saveDetails,
   onCard,
   onReload,
 }: {
   card: CustomerCard;
   confirm: (version: number) => Promise<ConfirmOutcome>;
+  saveDetails: (version: number, directions: Directions) => Promise<SaveOutcome>;
   onCard: (card: CustomerCard) => void;
   onReload: () => void;
 }) {
@@ -125,6 +129,14 @@ export function CustomerPass({
         CANCELLED: `${card.vendorName} cancelled this delivery.`,
       }[card.status];
 
+  // A button, not a "#directions" link: the address after # holds the pass token.
+  function goToDirections() {
+    const block = document.getElementById(DIRECTIONS_ID);
+    block?.focus({ preventScroll: true });
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    block?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+  }
+
   const vendor = (
     <ContactBlock
       name={card.vendorName}
@@ -153,6 +165,12 @@ export function CustomerPass({
           </p>
         )}
         <p className={`${showWhen ? "mt-2 text-ink-soft" : "mt-3 text-lead"} break-words`}>{sub}</p>
+        {confirmed && !passed && !hasDirections(card) && (
+          <button type="button" onClick={goToDirections} className="flex min-h-11 items-center gap-2 text-left font-bold underline underline-offset-4">
+            <ArrowDownIcon aria-hidden="true" weight="bold" size={22} className="shrink-0" />
+            Next: tell the rider where to stop
+          </button>
+        )}
       </header>
 
       <div className="px-[20px]">
@@ -185,6 +203,11 @@ export function CustomerPass({
           {/* Under the PIN, not over it: a late rider still needs the PIN first. */}
           {passed && <Notice>If your rider is still coming, keep your PIN ready. If not, ask {card.vendorName} for a new time.</Notice>}
         </PassBlock>
+      )}
+
+      {/* The server refuses a save once the time is over, so the form goes then too. */}
+      {confirmed && !passed && (
+        <DirectionsBlock card={card} save={(d) => saveDetails(card.version, d)} onCard={onCard} onReload={onReload} />
       )}
 
       {card.status === "RESCHEDULE_REQUESTED" && (

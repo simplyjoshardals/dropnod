@@ -4,6 +4,7 @@ import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
 import { CardMessage } from "@/components/CardMessage";
 import { CustomerPass, PassSkeleton } from "@/components/CustomerPass";
 import { confirmCard } from "@/lib/client/confirm";
+import { saveDirections } from "@/lib/client/details";
 import { useCard } from "@/lib/client/useCard";
 import type { CustomerCard } from "@/shared/card";
 
@@ -21,6 +22,9 @@ export function CustomerScreen() {
         <CustomerPass
           card={state.card}
           confirm={(version) => (token ? confirmCard(token, version) : Promise.resolve({ kind: "reload" as const }))}
+          saveDetails={(version, directions) =>
+            token ? saveDirections(token, version, directions) : Promise.resolve({ kind: "reload" as const })
+          }
           onCard={replace}
           onReload={retry}
         />

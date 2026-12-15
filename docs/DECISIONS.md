@@ -1,6 +1,6 @@
 # DECISIONS.md: DropNod
 
-*Architecture decision records for everything built from T0.1 to T2.3 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+*Architecture decision records for everything built from T0.1 to T2.4 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
 
 **How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
 
@@ -49,6 +49,7 @@
 | **Added later** | | |
 | 032 | One-tap confirm | Accepted |
 | 033 | One fact, once: the decluttered customer pass | Accepted |
+| 034 | Where the rider stops: replace only, weak GPS | Accepted |
 
 ---
 
@@ -354,7 +355,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **Window passed** uses the server's time.
 - **Loading skeleton** is built from measurements of a real awaiting pass (heading of three lines; the blocks changed in 033), in `rem`, so the blocks sit where the real ones will and the page does not jump. A pass with a longer heading, no rider or a PIN block still ends at a different height, below the first screen.
 - **The barrier sits inside the card's side margins** on the pass and the not-found page (removed from the create page in 033), with the same 16px gap under it, so it never touches the border.
-- The Yes button arrived in T2.3 (032). The new-time button, the location details and GPS arrive in T4.3 and T2.4.
+- The Yes button arrived in T2.3 (032). The location details and GPS arrived in T2.4 (034); the new-time button arrives in T4.3.
 
 ---
 
@@ -424,6 +425,26 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Reconsider if** real customers cannot find the time or the rider's number.
 
+### 034. Where the rider stops: replace only, weak GPS
+**Status:** Accepted (T2.4). **Where:** `lib/client/location.ts`, `lib/client/details.ts`, `components/DirectionsBlock.tsx`, DESIGN.md.
+
+**Context.** The place details use the confirm endpoint (032), which keeps any field that is not sent. A rider trusts a map pin, and the accuracy of a GPS reading is not stored.
+
+**Decision.**
+- **Details can be replaced, not removed.** An empty box counts as "not sent". Clearing a field would need a contract change.
+- **A reading worse than 100 m is "weak".** It is attached only if the customer chooses to use it.
+- **Worse than 1 km, or with no accuracy, cannot be used at all.** It is a network or IP guess. Distances read "300 m" or "50 km".
+- **The header has a "Next" button** (the barrier keeps its full size), because phone screenshots showed the form hidden below the first screen. It scrolls by script: a `#` link would overwrite the token.
+- **The browser gives up on location after 30 seconds,** because its own timeout does not count the permission question.
+- **The form comes after the PIN and folds to a summary once saved,** so it does not bring back the clutter removed in 033.
+- **Component tests use Testing Library with jsdom,** set per test file. End-to-end tests wait for slice 7.
+- **An all-empty save is never sent,** since the server would answer it as a repeat yes.
+- **A conflict whose card already holds everything sent counts as saved:** an earlier try got through and its reply was lost.
+
+**Consequences.** A wrong gate code or pin stays until it is overwritten.
+
+**Reconsider if** customers need to remove a location, or riders are sent to the wrong place.
+
 ---
 
 ## Changes of mind
@@ -451,4 +472,5 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
-- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3.
+- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp.
+- Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.

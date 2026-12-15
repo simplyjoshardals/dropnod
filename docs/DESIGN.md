@@ -95,6 +95,7 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `Button` | At least 56px tall, icon + verb. `primary` (solid), `secondary` (2px border), `danger` (stop colour). While sending: label changes to "Sending…", width fixed |
 | `Field` | Label above, 56px input, 2px border, error below with a warning icon. Never placeholder as label |
 | `PassBlock` | Paper section separated by dashed tear lines |
+| `DirectionsBlock` | "Where should the rider stop?": the form, its location states, and the saved summary with "Change directions" |
 | `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button (left out for the customer's PIN, which is read out) |
 | `Badge` | Used only in the logbook: icon + word |
 | `Dialog` | Native `<dialog>`, for cancel and delete only |
@@ -137,7 +138,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 **Number boxes (`/new`).** Numbers that start with 0 are spaced as they are typed, as `0803 123 4567` (4-3-4, at most 11 digits), and the cursor stays where the person is typing, also when editing in the middle. Pasted numbers with dashes or brackets are re-spaced. Numbers typed in another form (`+234…`, `234…`, `803…`) are left exactly as typed, and are accepted. The server still receives and stores only the normalised `234…` form.
 | `/v/` | Gate logbook of today and upcoming | empty, partial, storage blocked |
 | `/v/#` | Pass, customer opened or not, rider add/swap, reschedule actions, share, opt-in | 5 statuses, PIN locked, delivered with or without PIN |
-| `/c/#` | Question with day and time, buttons or PIN, then location details, vendor and rider contacts | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
+| `/c/#` | Question with day and time, buttons or PIN, then where the rider stops, vendor and rider contacts | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
 
 **Every customer screen and how to see it locally.** Start `yarn dev:api` and `yarn dev`, make a pass at `/new`, open its customer link, then:
 
@@ -183,6 +184,19 @@ A contact is the name, the number written once as selectable text, and a "Call" 
 
 **`/c/#` as built in T2.3.** While the pass is awaiting and its time has not passed, a tear-line block under the barrier holds one 56px button, "Yes, I can receive it" (house icon), so it is visible without scrolling. There is no "I need a new time" button yet (T4.3). While sending, the label becomes "Confirming…", the button keeps its width and cannot be tapped twice. Nothing animates until the server says yes. Then the barrier lifts (600ms, `transform` only); with reduced motion it shows its final state. There is no stamp. After a reload the pass shows the barrier up at once. The PIN block takes the Yes button's place in the same update. While the pass is confirmed, the vendor's contact also has a "WhatsApp" button (under Call on a narrow phone). It is optional and not a step: the pass is already confirmed. It opens the vendor's chat with a short message: "Good morning.⏎⏎This is Tunde. I have confirmed my sneakers for today, 2PM to 4PM (pass KY3F)." (the pass number tells a busy vendor which delivery it is; no link, no PIN). Failures show a plain `Notice` above the button and the button stays, because nothing was saved: offline ("Not confirmed yet. Check your internet, then tap Yes again."), too slow, too many tries, server problem, and "This pass changed. Check the new details, then tap Yes again." when the vendor changed something while the page was open (the new details are already on screen). If the pass was cancelled, delivered or its time passed in the meantime, the screen reloads and shows the real state. Once the time has passed, that button is also shown to an awaiting customer, and the message asks instead of confirming: "This is Tunde. The time for my sneakers has passed (today, 2PM to 4PM, pass KY3F). Is it still coming?"
 
+**`/c/#` as built in T2.4.** Until directions are saved, the header ends with "Next: tell the rider where to stop" (an underlined button with a down arrow, not a `#` link, which would overwrite the token) that scrolls to the block. Once confirmed, and only while the time has not passed, a block after the PIN asks "Where should the rider stop?": "Nearest landmark", then "Is there a gate or security?" (folded, holds "Gate code"), "Note for the rider" (hint "Example: Leave with my neighbour"), "Add my location", the line "Only your vendor and rider can see these directions." and "Save directions". After saving, it becomes a short summary headed "Where your rider will stop", with a visible "Saved. Your rider will see this." and "Change directions", so the contacts stay close. While changing, "Keep as it was" closes the form, and a saved box cannot be emptied ("You can change this, but not leave it empty.").
+
+| Location | What shows |
+|---|---|
+| Looking | "Finding you…", button and Save off |
+| Good (100 m or better) | "Location ready. Save to send it." and "Remove location" |
+| Weak (over 100 m, up to 1 km) | A wait notice, "Use it anyway", "Try again" |
+| Too rough (over 1 km, or no accuracy) | A wait notice and "Try again" only. It cannot be saved |
+| Refused or no feature | The "GPS denied" wording in §7 |
+| No position or too slow | "We could not find you. Type the landmark instead, or try again." |
+
+A save that fails keeps everything typed and says so in a notice above the button. A box with an error gets focus and is scrolled into view. An all-empty save puts "Type a landmark or add your location first." on the landmark box; if something is already saved it says "Nothing new to save. Your directions are unchanged." instead.
+
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 
 ## 6. Motion
@@ -206,8 +220,10 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 | Send failed | "Not sent. Your details are still here. Try again." Offline starts "Network is poor.", a timeout starts "This is taking too long.", a server fault starts "Something went wrong on our side." |
 | Empty required box | Say what to do: "Enter your business name.", "Enter the customer's name.", "Say what you are sending." Never "Required" |
 | Opt-in tick (consent v1) | "DropNod may message me on WhatsApp about new features. My number is saved for this only if I tick this box." |
-| Landmark field | "Where should the rider stop?" Hint: "Blue gate after the second speed bump" |
-| GPS denied | "No problem. Type the landmark instead." Shown at once, also when the browser refuses without asking (the X app). Add "Or open this page in your browser" |
+| Where the rider stops | Heading "Where should the rider stop?", box "Nearest landmark" (hint "Example: Blue gate after the second speed bump"). "Save directions" |
+| Weak location | "This location is rough (about 300 m). It is not added yet." |
+| Location too rough | "We can only tell roughly where you are (about 50 km), so it cannot be added. Type the landmark instead." |
+| GPS denied | "No problem. Type the landmark instead. To add your location, allow it in your browser, or open this page in Chrome or Safari." Shown at once, also when the browser refuses without asking (the X app) |
 | Unavailable | "This pass is no longer valid. Ask your vendor for a new one." |
 | Wrong PIN | "That PIN is not correct. 3 tries left." |
 | Not recorded | "Not yet recorded. Stay here until it is." |
