@@ -83,6 +83,7 @@ Implementation (`components/Barrier.tsx`): fixed 112px height so nothing shifts;
 | Reschedule requested | NEW TIME REQUESTED | DO NOT LEAVE | stop |
 | Delivered | DELIVERED | DELIVERED | go |
 | Cancelled | CANCELLED | DO NOT LEAVE | stop |
+| Awaiting or confirmed, time over | THAT TIME HAS PASSED | CALL FIRST | wait |
 
 On the customer pass the verdict is the heading, in ink; the barrier and the words carry the state. A live pass whose time is over reads THAT TIME HAS PASSED.
 
@@ -96,10 +97,12 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `Field` | Label above, 56px input, 2px border, error below with a warning icon. Never placeholder as label |
 | `PassBlock` | Paper section separated by dashed tear lines |
 | `DirectionsBlock` | "Where should the rider stop?": the form, its location states, and the saved summary with "Change directions" |
-| `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button (left out for the customer's PIN, which is read out) |
+| `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button (left out for the customer's PIN, which is read out). `size="gate"`: up to 72px in a 3px box, smaller for longer codes, wrapping beyond 8 characters |
+| `ContactBlock` | Name and role, the number as text, "Call" (and "WhatsApp" for a confirmed vendor). Customer and rider passes |
+| `RiderPass` | The rider's verdict (with the time), directions, map link and customer contact |
 | `Badge` | Used only in the logbook: icon + word |
 | `Dialog` | Native `<dialog>`, for cancel and delete only |
-| `Notice` | Inline full-width bar for offline, conflict and errors. No floating toasts |
+| `Notice` | Inline full-width bar for offline, conflict and errors. No floating toasts. Tones: wait, stop, and plain (outlined, for use beside a verdict block of the same colour) |
 | `ChoiceButtons` | Real radio buttons drawn as large buttons in a fieldset with a legend. Used for day and time window. Times in the display font. Columns stack when text is large |
 | `LinkButton` | A real link drawn as a button, opens in a new tab. Used for the WhatsApp buttons so they work in in-app browsers |
 | `CopyButton` | "Copy" beside a link; says "Copied". If the browser blocks copying, it selects the link and says "Press copy" |
@@ -178,7 +181,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | Time over (confirmed) | Same heading and line | PIN with a notice under it (keep it ready if the rider is still coming), rider, vendor |
 
 A contact is the name, the number written once as selectable text, and a "Call" button (the number stays readable where `tel:` fails). The rider is labelled "your rider" and shows first name only. The PIN is shown only while the delivery is confirmed, in large display type with no Copy button, above "Give this to the rider only when you receive your parcel." It is hidden while a new time is requested, because a rider cannot deliver then. "The time is over" uses the server's time, never the phone's clock. The new-time button arrives in T4.3. The PIN and the heading shrink with the screen width, so large text does not clip them. While loading, a skeleton of the same blocks shows, with "Still loading. Your connection may be slow." after 5 seconds. A link for another role, a forged, expired or missing link, and an empty address all show the same "This link is not working" block, which never says why. Offline, timeout, server down and rate limited each have a plain message and "Try again". The page tells the Worker once that the customer opened the link, and only while the tab is visible, so a link-preview robot is not counted.
-| `/r/#` | Verdict, gate code, landmark, map, call, PIN entry | no rider details needed, no address, open street (no gate code: landmark takes the big box), wrong PIN, locked, not yet recorded |
+| `/r/#` | Verdict, gate code, landmark, map, call, PIN entry (T3.3) | no rider details needed, no address, open street (no gate code: landmark takes the big box), wrong PIN, locked, not yet recorded |
 | `/privacy` | Plain text | default |
 | 404 | Stop-colour verdict block "WRONG GATE", barrier down, plain explanation, 56px "Go to DropNod home" button. `noindex` | default |
 
@@ -196,6 +199,8 @@ A contact is the name, the number written once as selectable text, and a "Call" 
 | No position or too slow | "We could not find you. Type the landmark instead, or try again." |
 
 A save that fails keeps everything typed and says so in a notice above the button. A box with an error gets focus and is scrolled into view. An all-empty save puts "Type a landmark or add your location first." on the landmark box; if something is already saved it says "Nothing new to save. Your directions are unchanged." instead.
+
+**`/r/#` as built in T3.1.** Order: the verdict on a solid colour block (go, wait or stop, with "Delivery pass" and the number, the reason, then day and time with "{item} for {customer}, from {vendor}"; the day and time go when the time is over), barrier, then "Gate code" (landmark under it) or, with no gate code, "Where to stop" with the landmark in a 3px box, then the note and "Open map" (a Google Maps link, only when there is a pin), then the customer as a contact ("your customer"). Missing details are left out; with no directions at all it says "No directions yet." and, if there is a number, "Call {customer} to ask." Under the verdict: "Call first." where there is a number, otherwise "Ask {vendor} before you leave." (the rider's card has no vendor number). Cancelled and delivered show the verdict and barrier only. The pass is checked again when the tab comes back into view or the phone reconnects; if that fails, an outlined notice above says it may be out of date, with "Check again". There is no PIN entry yet (T3.3).
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 

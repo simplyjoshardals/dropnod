@@ -3,6 +3,10 @@
 //   statuses: AWAITING_BUYER, CONFIRMED, RESCHEDULE_REQUESTED, DELIVERED, CANCELLED
 // Extra switches (combine them with a status):
 //   --place      fill in a landmark, gate code and instruction
+//   --open-street a landmark and note but no gate code (the rider's "Where to stop")
+//   --no-place   remove every direction, including the map pin
+//   --pin        add a map pin (in Lagos)
+//   --no-phone   remove the customer's number
 //   --passed     move the delivery window into the past (to see "That time has passed")
 //   --future     put the window back to about a day ahead
 //   --note-only  with RESCHEDULE_REQUESTED: the customer wrote a note but asked for no new time
@@ -14,7 +18,7 @@ const flag = (name) => process.argv.includes(name);
 const place = flag("--place");
 const valid = ["AWAITING_BUYER", "CONFIRMED", "RESCHEDULE_REQUESTED", "DELIVERED", "CANCELLED"];
 if (!valid.includes(status)) {
-  console.log(`Usage: yarn try:status <${valid.join(" | ")}> [--place] [--passed | --future] [--note-only]`);
+  console.log(`Usage: yarn try:status <${valid.join(" | ")}> [--place | --open-street | --no-place] [--pin] [--no-phone] [--passed | --future] [--note-only]`);
   process.exit(1);
 }
 
@@ -36,6 +40,12 @@ if (flag("--passed") && flag("--future")) {
 if (place) {
   sets.push("landmark='Blue gate opposite the pharmacy'", "gate_code='B-2291'", "instruction='Ring the bell twice.'");
 }
+if (flag("--open-street")) {
+  sets.push("landmark='Yellow house beside the vulcaniser, after the junction'", "gate_code=NULL", "instruction='Leave with my neighbour.'");
+}
+if (flag("--no-place")) sets.push("landmark=NULL", "gate_code=NULL", "instruction=NULL", "lat=NULL", "lng=NULL");
+if (flag("--pin")) sets.push("lat=6.5244", "lng=3.3792");
+if (flag("--no-phone")) sets.push("buyer_phone=NULL");
 const sql = `UPDATE cards SET ${sets.join(", ")} WHERE id = (SELECT id FROM cards ORDER BY created_at DESC, rowid DESC LIMIT 1)`;
 
 const run = spawnSync("yarn", ["wrangler", "d1", "execute", "dropnod", "--local", "-c", "worker/wrangler.jsonc", "--command", `"${sql}"`], {

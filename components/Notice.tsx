@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 const tones = {
   wait: "bg-wait text-on-wait",
   stop: "bg-stop text-on-stop",
+  /** For a notice that sits next to a verdict block of the same colour. */
+  plain: "border-2 border-ink bg-paper text-ink",
 };
 
 /** An inline full-width bar for errors, offline and conflicts. No floating toasts. */

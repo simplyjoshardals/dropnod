@@ -1,6 +1,6 @@
 # DECISIONS.md: DropNod
 
-*Architecture decision records for everything built from T0.1 to T2.4 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+*Architecture decision records for everything built from T0.1 to T3.1 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
 
 **How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
 
@@ -50,6 +50,7 @@
 | 032 | One-tap confirm | Accepted |
 | 033 | One fact, once: the decluttered customer pass | Accepted |
 | 034 | Where the rider stops: replace only, weak GPS | Accepted |
+| 035 | The rider pass: verdict first, check again on return | Accepted |
 
 ---
 
@@ -421,7 +422,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **Screens say "delivery pass".** `/new` is headed "New delivery pass"; the "visitor's pass" idea stays a design metaphor.
 - **`/new`** has no barrier, and after creating, the green box is the only heading.
 
-**Consequences.** An awaiting customer still cannot see the PIN until they tap Yes, and cannot tap Yes after the window ends, although a rider may deliver with a PIN from the awaiting status. Decide this before the rider screen.
+**Consequences.** An awaiting customer still cannot see the PIN until they tap Yes, and cannot tap Yes after the window ends, although a rider may deliver with a PIN from the awaiting status. Decided with T3.1: the PIN stays hidden until the customer says yes (035).
 
 **Reconsider if** real customers cannot find the time or the rider's number.
 
@@ -444,6 +445,23 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **Consequences.** A wrong gate code or pin stays until it is overwritten.
 
 **Reconsider if** customers need to remove a location, or riders are sent to the wrong place.
+
+### 035. The rider pass: verdict first, check again on return
+**Status:** Accepted (T3.1). **Where:** `components/RiderPass.tsx`, `ContactBlock.tsx`, `lib/client/useCard.ts`, DESIGN.md.
+
+**Context.** A rider glances at the screen outdoors and may keep the tab open for hours.
+
+**Decision.**
+- **A time that is over reads "CALL FIRST",** never "GO".
+- **With no customer number, the rider is told to ask the vendor.** The rider's card does not carry the vendor's number, and the contract is unchanged.
+- **The card is loaded again when the tab returns or the phone reconnects,** so a cancellation or new time is not missed. A failed check keeps the old card and says it may be out of date.
+- **Finished passes show no directions or numbers.** This is a screen rule; the Worker still sends the fields.
+- **The map is a plain Google Maps link:** no key, no map in the page, nothing new in the security policy.
+- **The customer's PIN stays hidden until they say yes,** even though a delivery is allowed while awaiting.
+
+**Consequences.** A customer who never answers has no PIN to give. The delivery slices (T3.2, T3.3, T4) must give the vendor or rider another way to close such a pass. A rider with no customer number has no way to reach the vendor either, because the rider card has no vendor number: adding one is a contract change to decide in a later slice.
+
+**Reconsider if** riders arrive on stale verdicts, or unanswered customers are common.
 
 ---
 
@@ -472,5 +490,5 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
-- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp.
+- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. Not yet checked: the rider link opened from WhatsApp.
 - Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.

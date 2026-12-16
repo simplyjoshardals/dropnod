@@ -111,7 +111,7 @@ This decides whether the product works at all.
 - [x] **T2.3 One-tap confirm** (2h)
   - Build: `POST /api/card/confirm` (customer link only; `version` guard; `COALESCE` so saved details are never wiped; refused when cancelled, delivered, waiting on a new time or the window has ended; a repeat yes is not an error), the "Yes" button, the barrier lift (it animates by itself; reduced motion shows the final state), plain notices for offline, slow, too many tries, server problems and "This pass changed", and an optional "WhatsApp" button with Call in the vendor's contact. The "new time" button waits for T4.3
   - Done when: Survives reload; a stale version gets a conflict notice
-  - Depends on: T2.j2
+  - Depends on: T2.2
 - [x] **T2.4 Where should the rider stop?** (3h) · RISKY
   - Build: Landmark first, gate code behind "Is there a gate or security?", instruction, optional GPS with denied and weak states
   - Done when: Saves with GPS denied; a second confirm wipes nothing
@@ -123,7 +123,7 @@ This decides whether the product works at all.
 
 Mistakes here leak data or fake a delivery.
 
-- [ ] **T3.1 Rider pass** (3h)
+- [x] **T3.1 Rider pass** (3h)
   - Build: `/r/#` verdicts, gate code or "Where to stop" box for open streets, landmark, map link, call button that also shows the number as text (`tel:` fails in the iPhone X browser)
   - Done when: Hidden blocks for missing data; readable outdoors on your phone
   - Depends on: T2.1, T2.2

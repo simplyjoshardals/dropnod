@@ -20,13 +20,18 @@ const serverHash = (): string | undefined => undefined;
  * Loads the card for the link in the address. Used by the customer, rider and vendor screens.
  * `markSeen` (customer only) tells the Worker once that a person opened the link, and only while the
  * page is visible, so a link-preview robot never counts.
+ * `refreshOnReturn` (rider) asks again when the tab comes back into view or the phone reconnects, so
+ * an old "Go" does not linger. `stale` is true when that check failed and the old card is still shown;
+ * `checkAgain` asks once more by hand, and `checking` is true while it runs.
  */
-export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boolean } = {}) {
+export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boolean; refreshOnReturn?: boolean } = {}) {
   const hash = useSyncExternalStore(subscribeToHash, readHash, serverHash);
   const token = hash === undefined ? undefined : tokenFromHash(hash);
   const [result, setResult] = useState<{ token: string; attempt: number; state: CardState } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [slow, setSlow] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -45,6 +50,7 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
 
   const retry = useCallback(() => {
     setSlow(false);
+    setStale(false);
     setResult(null);
     setAttempt((n) => n + 1);
   }, []);
@@ -68,6 +74,32 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
   else state = { kind: "loading", slow };
 
   const ready = state.kind === "ready";
+  const checkAgain = useCallback(() => {
+    if (!token) return;
+    setChecking(true);
+    void authed<AnyCard>("GET", "/api/card", token).then((res) => {
+      const next = stateFromResult(res, role);
+      // A link that stopped working replaces the pass. A failed check keeps it, and says it may be old.
+      const answered = next.kind === "ready" || next.kind === "unavailable";
+      setStale(!answered);
+      setChecking(false);
+      if (answered) setResult({ token, attempt, state: next });
+    });
+  }, [token, attempt, role]);
+
+  useEffect(() => {
+    if (!options.refreshOnReturn || !ready || !token) return;
+    const onReturn = () => {
+      if (document.visibilityState === "visible") checkAgain();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("online", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("online", onReturn);
+    };
+  }, [options.refreshOnReturn, ready, token, checkAgain]);
+
   const sent = useRef<string | null>(null);
   useEffect(() => {
     if (!options.markSeen || !ready || !token || sent.current === token) return;
@@ -82,5 +114,5 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
     return () => document.removeEventListener("visibilitychange", send);
   }, [options.markSeen, ready, token]);
 
-  return { state, retry, replace, token: token ?? null };
+  return { state, retry, replace, stale, checking, checkAgain, token: token ?? null };
 }

@@ -1,59 +1,22 @@
 "use client";
 
-import { ArrowDownIcon, HouseLineIcon, PhoneIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDownIcon, HouseLineIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 import { Barrier } from "@/components/Barrier";
-import { Button, buttonClasses } from "@/components/Button";
+import { Button } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
+import { ContactBlock } from "@/components/ContactBlock";
 import { DIRECTIONS_ID, DirectionsBlock, hasDirections } from "@/components/DirectionsBlock";
-import { LinkButton } from "@/components/LinkButton";
 import { Notice } from "@/components/Notice";
 import { PassBlock } from "@/components/PassBlock";
 import { CONFIRM_MESSAGES, type ConfirmOutcome } from "@/lib/client/confirm";
 import type { Directions, SaveOutcome } from "@/lib/client/details";
-import { firstName, vendorLateMessage, vendorReplyMessage, whatsappUrl } from "@/lib/client/share";
+import { firstName, vendorLateMessage, vendorReplyMessage } from "@/lib/client/share";
 import type { CustomerCard } from "@/shared/card";
 import { restingBarrier } from "@/shared/barrier";
 import { formatDate, formatDay, formatWindow } from "@/shared/lagos";
-import { formatPhone } from "@/shared/phone";
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/**
- * One person to reach: who, their number written out once (`tel:` fails in some in-app browsers),
- * and Call. With `message` there is a WhatsApp button beside Call.
- */
-function ContactBlock({ name, role, phone, message }: { name: string; role?: string; phone: string; message?: string }) {
-  const number = <p className="select-all whitespace-nowrap text-lead">{formatPhone(phone)}</p>;
-  const call = (
-    <a href={`tel:+${phone}`} aria-label={`Call ${name}`} className={buttonClasses("secondary", "text-center")}>
-      <PhoneIcon aria-hidden="true" weight="bold" size={26} className="shrink-0" />
-      Call
-    </a>
-  );
-  return (
-    <PassBlock>
-      <h2 className="break-words text-lead">
-        <span className="font-bold">{name}</span>
-        {role && <span className="text-ink-soft">, {role}</span>}
-      </h2>
-      {number}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-3">
-        {call}
-        {message && (
-          <LinkButton
-            variant="secondary"
-            href={whatsappUrl(phone, message)}
-            aria-label={`WhatsApp ${name}`}
-            icon={<WhatsappLogoIcon aria-hidden="true" weight="bold" size={26} className="shrink-0" />}
-          >
-            WhatsApp
-          </LinkButton>
-        )}
-      </div>
-    </PassBlock>
-  );
-}
 
 /**
  * What the customer sees once their link has loaded, and the one-tap "Yes".

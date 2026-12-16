@@ -42,7 +42,7 @@ export function CopyButton({ text, inputId, label }: { text: string; inputId: st
       aria-label={`Copy ${label}`}
       className="flex min-h-14 min-w-[8.5rem] shrink-0 items-center justify-center gap-2 rounded-control border-2 border-ink px-4 font-bold"
     >
-      {state === "copied" ? <CheckIcon aria-hidden="true" weight="bold" size={22} /> : <CopyIcon aria-hidden="true" weight="bold" size={22} />}
+      {state === "copied" ? <CheckIcon aria-hidden="true" weight="bold" size={22} className="shrink-0" /> : <CopyIcon aria-hidden="true" weight="bold" size={22} className="shrink-0" />}
       <span aria-live="polite">{state === "copied" ? "Copied" : state === "manual" ? "Press copy" : "Copy"}</span>
     </button>
   );
