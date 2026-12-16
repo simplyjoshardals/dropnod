@@ -127,7 +127,7 @@ Mistakes here leak data or fake a delivery.
   - Build: `/r/#` verdicts, gate code or "Where to stop" box for open streets, landmark, map link, call button that also shows the number as text (`tel:` fails in the iPhone X browser)
   - Done when: Hidden blocks for missing data; readable outdoors on your phone
   - Depends on: T2.1, T2.2
-- [ ] **T3.2 Deliver endpoint** (2h) · RISKY
+- [x] **T3.2 Deliver endpoint** (2h) · RISKY
   - Build: `deliver` with the two atomic updates
   - Done when: Wrong sixth try is locked; 20 parallel guesses check at most 5
   - Depends on: T2.1

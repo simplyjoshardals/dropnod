@@ -1,6 +1,6 @@
 # DECISIONS.md: DropNod
 
-*Architecture decision records for everything built from T0.1 to T3.1 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+*Architecture decision records for everything built from T0.1 to T3.2 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
 
 **How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
 
@@ -51,6 +51,7 @@
 | 033 | One fact, once: the decluttered customer pass | Accepted |
 | 034 | Where the rider stops: replace only, weak GPS | Accepted |
 | 035 | The rider pass: verdict first, check again on return | Accepted |
+| 036 | Delivering with the PIN: spend the try first | Accepted |
 
 ---
 
@@ -206,9 +207,9 @@
 **How it is checked.** Tests compare each role's response keys to an exact list and scan the whole response text for things that must never appear (the quoted PIN, other roles' phones, tokens, column names). Six deliberate breakages (a leaking serializer, a wrong role allowed, `GET` writing, and so on) each made tests fail.
 
 ### 014. The delivery PIN
-**Status:** Accepted (generation and reading); Planned (delivering, T3.2). **Where:** `worker/lib/pin.ts`, `shared/status.ts` (`MAX_PIN_TRIES`), migrations.
+**Status:** Accepted (generation, reading and delivering, T3.2; see 036). **Where:** `worker/lib/pin.ts`, `shared/status.ts` (`MAX_PIN_TRIES`), migrations.
 
-**Decision.** The PIN is 4 digits, made unbiased (values from 2^32 above the largest multiple of 10,000 are thrown away, not reduced with `%`). The customer sees it. The rider enters it. Five wrong tries lock the card (a database `CHECK` caps `pin_attempts` at 5). Delivering will use two atomic updates so that 20 parallel guesses check at most 5 (T3.2). The vendor can mark "delivered without PIN" with a reason (T4.x).
+**Decision.** The PIN is 4 digits, made unbiased (values from 2^32 above the largest multiple of 10,000 are thrown away, not reduced with `%`). The customer sees it. The rider enters it. Five wrong tries lock the card (a database `CHECK` caps `pin_attempts` at 5). Delivering uses two atomic updates so that 20 parallel guesses check at most 5 (036). The vendor can mark "delivered without PIN" with a reason (T4.x).
 
 **Consequences.** A locked card needs the vendor to confirm delivery. The PIN is a delivery proof for the vendor and a protection for the customer, not a secret that must survive an attacker with the customer's phone.
 
@@ -422,7 +423,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **Screens say "delivery pass".** `/new` is headed "New delivery pass"; the "visitor's pass" idea stays a design metaphor.
 - **`/new`** has no barrier, and after creating, the green box is the only heading.
 
-**Consequences.** An awaiting customer still cannot see the PIN until they tap Yes, and cannot tap Yes after the window ends, although a rider may deliver with a PIN from the awaiting status. Decided with T3.1: the PIN stays hidden until the customer says yes (035).
+**Consequences.** An awaiting customer still cannot see the PIN until they tap Yes, and cannot tap Yes after the window ends, although a rider could once deliver with a PIN from the awaiting status (changed in 036: only a confirmed pass can be delivered with a PIN). Decided with T3.1: the PIN stays hidden until the customer says yes (035).
 
 **Reconsider if** real customers cannot find the time or the rider's number.
 
@@ -457,11 +458,31 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **The card is loaded again when the tab returns or the phone reconnects,** so a cancellation or new time is not missed. A failed check keeps the old card and says it may be out of date.
 - **Finished passes show no directions or numbers.** This is a screen rule; the Worker still sends the fields.
 - **The map is a plain Google Maps link:** no key, no map in the page, nothing new in the security policy.
-- **The customer's PIN stays hidden until they say yes,** even though a delivery is allowed while awaiting.
+- **The customer's PIN stays hidden until they say yes,** and (036) a PIN delivery is only allowed once they have.
 
 **Consequences.** A customer who never answers has no PIN to give. The delivery slices (T3.2, T3.3, T4) must give the vendor or rider another way to close such a pass. A rider with no customer number has no way to reach the vendor either, because the rider card has no vendor number: adding one is a contract change to decide in a later slice.
 
 **Reconsider if** riders arrive on stale verdicts, or unanswered customers are common.
+
+### 036. Delivering with the PIN: spend the try first
+**Status:** Accepted (T3.2). **Where:** `worker/db/cards.ts` (`spendPinAttempt`, `markDeliveredWithPin`), `worker/routes/card.ts`, `shared/status.ts`.
+
+**Context.** Five wrong tries must lock a pass even when many guesses arrive at once, and a rider on a poor network will retry.
+
+**Decision.**
+- **A try is spent before the guess is compared.** One `UPDATE` adds a try only while fewer than five are used and hands back the real PIN and the count. Comparing first and counting after would let parallel guesses all be checked. The cap sits in the `WHERE`, so it holds however the requests interleave; a database `CHECK` caps it again underneath.
+- **A second `UPDATE` delivers,** and re-checks that the pass is still confirmed and the rider link current, in case the vendor cancelled or swapped riders between the two.
+- **Only a confirmed pass can be delivered with a PIN.** The customer sees the PIN only after saying yes (035), so on an awaiting pass it could only be guessed. A customer who has not answered taps yes at the door and reads the PIN out.
+- **The same PIN again after it worked is a success** that spends nothing, so a retry after a lost reply does not show an error for a delivery that went through. A different PIN on a delivered pass is `NOT_ALLOWED`.
+- **A late rider can still deliver.** The window does not matter, only that the pass has not expired.
+- **The route checks first, and the SQL checks again.** The checks in the route give fast, clear answers; the same rules inside the `UPDATE`s are what hold when the pass changes in between.
+- **No rate limiting here.** The binding is T7.2; the five-try lock is the exact limit.
+
+**How it is checked.** Tests run the real SQL, including 20 guesses at once, and the two updates are tested on their own. Ten deliberate breakages (no cap in the SQL, no cap in the route, no status check, no rider check, no expiry check, comparing before spending, a response that leaks the PIN, and more) each made a test fail. Twenty parallel requests to a local Worker and database also checked exactly five.
+
+**Consequences.** A locked pass can only be closed by the vendor (T4.x). The PIN proves the rider was given the code, not that the right parcel was handed over (REQUIREMENTS).
+
+**Reconsider if** riders are locked out by honest typing mistakes (a limit of five is tight), or the real database lets more than five through.
 
 ---
 
@@ -479,6 +500,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 | Tick box | the browser's own | `.tick` | Invisible on iPhone in dark mode |
 | `FormEvent` | React `FormEvent` | `SubmitEvent` and `SyntheticEvent` | Deprecated type |
 | New-time request | shown only with a requested time | also with a note alone | A note-only request showed nothing |
+| Who can deliver with a PIN | awaiting and confirmed passes | confirmed passes only | The customer sees the PIN only after saying yes, so on an awaiting pass it could only be guessed (036) |
 | Customer pass order | When, From, Rider, PIN | PIN under the barrier, time in the header | The PIN was far down and facts repeated |
 
 ## Open items
@@ -490,5 +512,5 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
-- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. Not yet checked: the rider link opened from WhatsApp.
+- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. Not yet checked: the rider link opened from WhatsApp. T3.2 (deliver) was checked only on a local Worker and database; the deployed Worker needs `yarn deploy:api` before it can be used.
 - Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.

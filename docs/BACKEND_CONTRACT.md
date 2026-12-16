@@ -64,6 +64,17 @@ No response contains a database column name, a token or a link, except the vendo
 
 A successful answer is the customer's card (the same fields as `GET`), so the screen can show it at once. It does not change `buyer_seen_at`, the PIN, the PIN tries or the window.
 
+**Delivering (`POST /api/card/deliver`).** Rider token only (customer or vendor get `FORBIDDEN`; a replaced, wrong or missing rider link gets `GONE`). The body is `{ "pin": "0000" }`, exactly four digits, checked before anything else, so a badly typed PIN never spends a try (`INVALID_INPUT`). No `version` is sent. In order:
+
+1. The same PIN again on a pass that it already delivered (a double tap, or a retry after a lost reply) answers **200** with the rider's card, spends nothing and changes nothing. Any other PIN on a delivered pass is `NOT_ALLOWED`.
+2. Only a `CONFIRMED` pass can be delivered with a PIN (`deliverWithPin` in `shared/status.ts`), because the customer sees the PIN only after saying yes. Awaiting, new time requested, cancelled or delivered gives `NOT_ALLOWED` (409) and spends nothing. The window does not matter: a late rider can still deliver, until the pass expires (`GONE`).
+3. Five tries used: `PIN_LOCKED` (423), even for the correct PIN.
+4. **Step 1, one atomic `UPDATE`:** adds one to `pin_attempts` only while it is under five, the pass is confirmed, the rider link is current and the pass has not expired, and returns the real PIN and the tries used. The try is spent before the guess is looked at, so 20 guesses at once can have at most five checked; the rest get `PIN_LOCKED`.
+5. A wrong guess answers `WRONG_PIN` (422) with `triesLeft` (5 minus the tries used, never below 0). The pass does not change and `version` does not move.
+6. **Step 2, a second `UPDATE`:** sets `DELIVERED`, `delivered_at`, `delivered_via = 'PIN'` and adds one to `version`, only if the pass is still confirmed and the rider link is still current. If nothing changed (the vendor cancelled or swapped riders in between), the answer is `NOT_ALLOWED`, unless another tap with this PIN just delivered it, which is 200.
+
+A successful answer is the rider's card (status `DELIVERED`, no PIN). Rate limiting by IP arrives in T7.2; the five-try lock is the exact limit.
+
 **Retries from the form:** the browser makes `requestId` once and reuses it only while the details are unchanged. If the vendor edits anything after a failed send, a new `requestId` is made, because the server answers a repeated id with the original card and would silently drop the edit. The browser gives up after 10 seconds (`TIMEOUT`) and treats a failed fetch as `OFFLINE`.
 
 **Validation:** every body above has a Zod schema in `shared/schemas.ts`, used by both the Worker and the forms. An empty optional text box counts as not sent. Rider name and number come together or not at all. `lat` and `lng` come together. `INVALID_INPUT` carries `fields` from `fieldErrors()`, one plain-words message per field. Phone fields accept any common way of typing a Nigerian mobile number and arrive normalised.

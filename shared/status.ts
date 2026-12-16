@@ -37,7 +37,8 @@ const RULES: Record<Action, Rule> = {
   declineReschedule: { by: "v", from: ["RESCHEDULE_REQUESTED"], to: "AWAITING_BUYER" },
   // Setting another window is also how a vendor answers a requested time.
   changeWindow: { by: "v", from: OPEN, to: "AWAITING_BUYER" },
-  deliverWithPin: { by: "r", from: ["AWAITING_BUYER", "CONFIRMED"], to: "DELIVERED" },
+  // Only after the customer says yes: they see the PIN only then, so on an awaiting pass it could only be guessed.
+  deliverWithPin: { by: "r", from: ["CONFIRMED"], to: "DELIVERED" },
   deliverWithoutPin: { by: "v", from: OPEN, to: "DELIVERED" },
   cancel: { by: "v", from: OPEN, to: "CANCELLED" },
 };

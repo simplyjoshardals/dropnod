@@ -1,3 +1,4 @@
+import { MAX_PIN_TRIES } from "../../shared/status";
 import { expiresAt, windowEnd } from "../../shared/windows";
 import { randomPin } from "../lib/pin";
 import { newCardId } from "../lib/tokens";
@@ -147,4 +148,53 @@ export async function confirmCard(
   if (update.meta.changes === 1) return { result: "confirmed", card };
   // Nothing matched: a newer version means the customer's screen is out of date; anything else is a rule.
   return { result: card.version !== input.version ? "conflict" : "not-allowed", card };
+}
+
+export async function getCardRow(db: D1Database, id: string): Promise<CardRow | null> {
+  return db.prepare("SELECT * FROM cards WHERE id = ?1").bind(id).first<CardRow>();
+}
+
+/**
+ * Rider PIN, step 1: spend a try BEFORE looking at the guess. One UPDATE adds a try only while fewer
+ * than five are used, so when 20 guesses arrive at once, the database lets exactly five through and the
+ * rest get nothing back. The row it hands back holds the real PIN (to compare in the Worker) and the
+ * tries used so far. A null means no try was spent: locked, not confirmed, a replaced rider link, or expired.
+ */
+export async function spendPinAttempt(
+  db: D1Database,
+  id: string,
+  riderVersion: number,
+  now: number,
+): Promise<{ pin: string; attempts: number } | null> {
+  const row = await db
+    .prepare(
+      `UPDATE cards
+          SET pin_attempts = pin_attempts + 1
+        WHERE id = ?1 AND rider_version = ?2
+          AND pin_attempts < ?3
+          AND status = 'CONFIRMED'
+          AND expires_at > ?4
+    RETURNING delivery_pin, pin_attempts`,
+    )
+    .bind(id, riderVersion, MAX_PIN_TRIES, now)
+    .first<{ delivery_pin: string; pin_attempts: number }>();
+  return row ? { pin: row.delivery_pin, attempts: row.pin_attempts } : null;
+}
+
+/**
+ * Rider PIN, step 2: only called when the guess matched. It re-checks that the pass is still confirmed
+ * and this is still the current rider's link, in case the vendor cancelled or swapped riders since step 1.
+ * False means nothing changed.
+ */
+export async function markDeliveredWithPin(db: D1Database, id: string, riderVersion: number): Promise<boolean> {
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'DELIVERED', delivered_at = unixepoch(), delivered_via = 'PIN',
+              version = version + 1, updated_at = unixepoch()
+        WHERE id = ?1 AND rider_version = ?2 AND status = 'CONFIRMED'`,
+    )
+    .bind(id, riderVersion)
+    .run();
+  return update.meta.changes === 1;
 }

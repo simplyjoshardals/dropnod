@@ -70,7 +70,7 @@ The prefilled message holds only the buyer's name, item and new status. It never
 1. **Browser:** opens `/r/#token`; fetches status, address, gate code and pin.
 2. **Third party:** taps the map link, which opens Google Maps.
 3. **Browser:** buyer gives the 4-digit PIN; rider enters it.
-4. **Server:** in one atomic update, checks the attempt count, compares the PIN and marks `DELIVERED`.
+4. **Server:** first spends one of five tries in one atomic update (so parallel guesses cannot exceed five), then compares the PIN, then marks `DELIVERED` in a second update that re-checks the pass is still confirmed.
 5. **Browser:** shows success. Without a connection, it says the delivery is **not yet recorded** and offers retry.
 
 Pages refetch when they regain focus and have a refresh button. No realtime connection or polling.
@@ -154,7 +154,7 @@ worker/
   wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
   routes/             # one file per role
   routes/cards.ts     # POST /api/cards (no token)
-  routes/card.ts      # GET /api/card, POST /api/card/seen, POST /api/card/confirm (token routes; more actions join it in later tasks)
+  routes/card.ts      # GET /api/card, POST /api/card/seen, POST /api/card/confirm, POST /api/card/deliver (token routes; more actions join it in later tasks)
   db/cards.ts         # the SQL for cards, leads and counts (createCard, confirmCard, hasLead)
   lib/                # tokens, auth (header to card and role), body (read and check a JSON body, 4 KB limit), links, pin, errors, serialize (vendor, customer, rider: each written out field by field), types; rate limit later
   db/                 # queries

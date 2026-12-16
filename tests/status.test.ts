@@ -10,7 +10,7 @@ const ALLOWED: [string, Action, string][] = [
   [R, "approveReschedule", C],
   [R, "declineReschedule", A],
   [A, "changeWindow", A], [C, "changeWindow", A], [R, "changeWindow", A],
-  [A, "deliverWithPin", D], [C, "deliverWithPin", D],
+  [C, "deliverWithPin", D],
   [A, "deliverWithoutPin", D], [C, "deliverWithoutPin", D], [R, "deliverWithoutPin", D],
   [A, "cancel", X], [C, "cancel", X], [R, "cancel", X],
 ];
@@ -40,6 +40,10 @@ describe("nextStatus", () => {
 
   it("does not let the rider deliver while a new time is requested", () => {
     expect(nextStatus(R, "deliverWithPin")).toBeNull();
+  });
+
+  it("does not let the rider deliver with a PIN before the customer has said yes", () => {
+    expect(nextStatus(A, "deliverWithPin")).toBeNull();
   });
 });
 

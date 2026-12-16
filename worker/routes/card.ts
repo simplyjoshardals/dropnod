@@ -1,7 +1,7 @@
 import { Hono } from "hono";
-import { confirmSchema } from "../../shared/schemas";
-import { nextStatus } from "../../shared/status";
-import { confirmCard, hasLead } from "../db/cards";
+import { confirmSchema, deliverSchema } from "../../shared/schemas";
+import { MAX_PIN_TRIES, nextStatus } from "../../shared/status";
+import { confirmCard, getCardRow, hasLead, markDeliveredWithPin, spendPinAttempt } from "../db/cards";
 import { requireRole } from "../lib/auth";
 import { readBody } from "../lib/body";
 import { apiError } from "../lib/errors";
@@ -73,4 +73,47 @@ card.post("/confirm", async (c) => {
   if (outcome.result === "conflict") return c.json({ error: { code: "CONFLICT" }, card: customerCard }, 409);
   if (outcome.result === "not-allowed") return apiError(c, "NOT_ALLOWED");
   return c.json(customerCard);
+});
+
+/** True when this exact PIN is the one that already closed the pass: a retry, not a new guess. */
+const deliveredWithThisPin = (row: CardRow, pin: string) =>
+  row.status === "DELIVERED" && row.delivered_via === "PIN" && row.delivery_pin === pin;
+
+// POST /api/card/deliver: the rider enters the customer's PIN.
+// A try is spent first, in one atomic UPDATE, and only then is the guess compared (see spendPinAttempt).
+// So five wrong tries lock the pass for good, however many requests arrive at the same moment.
+card.post("/deliver", async (c) => {
+  const auth = await requireRole(c, ["r"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, deliverSchema);
+  if ("response" in body) return body.response; // a badly typed PIN is refused here, before any try is spent
+  const { pin } = body.data;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  // The same PIN again after it worked (a double tap, or a retry after a lost reply) is a success, not an error.
+  if (deliveredWithThisPin(row, pin)) return c.json(toRiderCard(row, { now }));
+  if (nextStatus(row.status, "deliverWithPin") === null) return apiError(c, "NOT_ALLOWED");
+  if (row.pin_attempts >= MAX_PIN_TRIES) return apiError(c, "PIN_LOCKED");
+
+  const spent = await spendPinAttempt(c.env.DB, row.id, row.rider_version, now);
+  if (!spent) {
+    // No try was spent. Read the pass again to say why.
+    const fresh = await getCardRow(c.env.DB, row.id);
+    if (!fresh || fresh.rider_version !== row.rider_version || fresh.expires_at <= now) return apiError(c, "GONE");
+    if (deliveredWithThisPin(fresh, pin)) return c.json(toRiderCard(fresh, { now }));
+    if (nextStatus(fresh.status, "deliverWithPin") === null) return apiError(c, "NOT_ALLOWED");
+    return apiError(c, "PIN_LOCKED");
+  }
+
+  if (spent.pin !== pin) {
+    return apiError(c, "WRONG_PIN", { triesLeft: Math.max(0, MAX_PIN_TRIES - spent.attempts) });
+  }
+
+  const delivered = await markDeliveredWithPin(c.env.DB, row.id, row.rider_version);
+  const fresh = await getCardRow(c.env.DB, row.id);
+  if (!fresh) return apiError(c, "GONE");
+  // Nothing changed because another tap, or the vendor, got there first.
+  if (!delivered && !deliveredWithThisPin(fresh, pin)) return apiError(c, "NOT_ALLOWED");
+  return c.json(toRiderCard(fresh, { now }));
 });

@@ -115,7 +115,7 @@ CREATE TABLE daily_counts (
 | Reschedule requested | Approve the requested window | Vendor | Confirmed |
 | Reschedule requested | Decline, or set another window | Vendor | Awaiting |
 | Awaiting, Confirmed | Change window | Vendor | Awaiting |
-| Awaiting, Confirmed | Enter correct PIN | Rider | Delivered |
+| Confirmed | Enter correct PIN | Rider | Delivered |
 | Any open status | Mark delivered without PIN | Vendor | Delivered |
 | Any open status | Cancel | Vendor | Cancelled |
 
@@ -192,17 +192,17 @@ SET rider_name=?3, rider_phone=?4, rider_version=rider_version+1,
     version=version+1, updated_at=unixepoch()
 WHERE id=?1 AND version=?2 AND status NOT IN ('DELIVERED','CANCELLED');
 
--- Rider PIN, step 1: spend an attempt before comparing
+-- Rider PIN, step 1: spend an attempt before comparing (built in T3.2: worker/db/cards.ts)
 UPDATE cards SET pin_attempts = pin_attempts + 1
 WHERE id=?1 AND rider_version=?2 AND pin_attempts < 5
-  AND status IN ('AWAITING_BUYER','CONFIRMED') AND expires_at > unixepoch()
-RETURNING delivery_pin;
+  AND status = 'CONFIRMED' AND expires_at > ?4
+RETURNING delivery_pin, pin_attempts;   -- the tries used, so a wrong guess can say how many are left
 
 -- Step 2: only if the PIN matched
 UPDATE cards
 SET status='DELIVERED', delivered_at=unixepoch(), delivered_via='PIN',
     version=version+1, updated_at=unixepoch()
-WHERE id=?1 AND rider_version=?2 AND status IN ('AWAITING_BUYER','CONFIRMED');
+WHERE id=?1 AND rider_version=?2 AND status = 'CONFIRMED';
 ```
 
 If a statement changes no rows, return a conflict and reload. Never report success.
@@ -283,13 +283,13 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 
 - [x] Change the card ID in A's token to B's: rejected.
 - [x] Change `.c.` to `.v.` in a buyer token: rejected. *(covered by `tests/worker/card.test.ts` (T2.1 read) and `tokens.test.ts`)*
-- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; the other actions arrive in T3.x and T4.x)*
+- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; the other actions arrive in T4.x)*
 - [x] Rider response JSON contains no `delivery_pin` or `vendor_phone`. *(covered (T2.1))*
 - [x] Buyer response contains no buyer or vendor link, and no `buyer_phone`. *(covered (T2.1))*
 - [ ] A card without a buyer phone saves, and the rider page shows no call button.
-- [ ] After a rider swap, the old rider link cannot read or deliver. *(reading is covered (T2.1); delivering arrives in T3.2)*
-- [ ] Five wrong PINs, then the correct one: still locked.
-- [ ] Send 20 wrong PINs in parallel: at most 5 are checked.
+- [x] After a rider swap, the old rider link cannot read or deliver. *(reading (T2.1) and delivering (T3.2) are covered)*
+- [x] Five wrong PINs, then the correct one: still locked. *(covered (T3.2))*
+- [x] Send 20 wrong PINs in parallel: at most 5 are checked. *(covered (T3.2), in the tests and against a local Worker with 20 parallel requests)*
 - [ ] Add `"status":"DELIVERED"` to a buyer request: rejected. *(partly: on `confirm` the extra fields are ignored and the status stays as it should (T2.3); the other buyer actions arrive in T4.3)*
 - [ ] Save with an old `version`: conflict, nothing overwritten. *(partly: `confirm` (T2.3); the vendor saves arrive in T4.x)*
 - [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen was built in T2.2)*
