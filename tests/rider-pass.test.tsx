@@ -20,7 +20,8 @@ const card = (over: Partial<RiderCard> = {}): RiderCard =>
   }) as RiderCard;
 
 const heading = (name: string) => screen.queryByRole("heading", { name });
-const show = (over: Partial<RiderCard> = {}) => render(<RiderPass card={card(over)} />);
+const show = (over: Partial<RiderCard> = {}) =>
+  render(<RiderPass card={card(over)} deliver={async () => ({ kind: "changed" })} onCard={() => {}} onChanged={() => {}} />);
 
 describe("riderVerdict", () => {
   it("says what to do for every status, and when the time is over", () => {
@@ -32,6 +33,9 @@ describe("riderVerdict", () => {
     expect(word({ status: "DELIVERED", serverNow: START + 9000 })).toBe("Delivered/go");
     expect(word({ serverNow: START + 7200 })).toBe("Call first/wait");
     expect(word({ status: "AWAITING_BUYER", serverNow: START + 7200 })).toBe("Call first/wait");
+  });
+  it("confirms a delivery without repeating what the header already says", () => {
+    expect(riderVerdict(card({ status: "DELIVERED" })).line).toBe("Delivery recorded.");
   });
   it("writes the old time inside the sentence, not as a new one", () => {
     expect(riderVerdict(card({ serverNow: START + 7200 })).line).toBe(

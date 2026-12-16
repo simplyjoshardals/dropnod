@@ -99,7 +99,8 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `DirectionsBlock` | "Where should the rider stop?": the form, its location states, and the saved summary with "Change directions" |
 | `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button (left out for the customer's PIN, which is read out). `size="gate"`: up to 72px in a 3px box, smaller for longer codes, wrapping beyond 8 characters |
 | `ContactBlock` | Name and role, the number as text, "Call" (and "WhatsApp" for a confirmed vendor). Customer and rider passes |
-| `RiderPass` | The rider's verdict (with the time), directions, map link and customer contact |
+| `RiderPass` | The rider's verdict (with the time), directions, map link, PIN entry and customer contact |
+| `PinEntry` | The rider types the customer's 4-digit PIN: number keyboard, digits only, tries left, locked, not yet recorded |
 | `Badge` | Used only in the logbook: icon + word |
 | `Dialog` | Native `<dialog>`, for cancel and delete only |
 | `Notice` | Inline full-width bar for offline, conflict and errors. No floating toasts. Tones: wait, stop, and plain (outlined, for use beside a verdict block of the same colour) |
@@ -200,7 +201,21 @@ A contact is the name, the number written once as selectable text, and a "Call" 
 
 A save that fails keeps everything typed and says so in a notice above the button. A box with an error gets focus and is scrolled into view. An all-empty save puts "Type a landmark or add your location first." on the landmark box; if something is already saved it says "Nothing new to save. Your directions are unchanged." instead.
 
-**`/r/#` as built in T3.1.** Order: the verdict on a solid colour block (go, wait or stop, with "Delivery pass" and the number, the reason, then day and time with "{item} for {customer}, from {vendor}"; the day and time go when the time is over), barrier, then "Gate code" (landmark under it) or, with no gate code, "Where to stop" with the landmark in a 3px box, then the note and "Open map" (a Google Maps link, only when there is a pin), then the customer as a contact ("your customer"). Missing details are left out; with no directions at all it says "No directions yet." and, if there is a number, "Call {customer} to ask." Under the verdict: "Call first." where there is a number, otherwise "Ask {vendor} before you leave." (the rider's card has no vendor number). Cancelled and delivered show the verdict and barrier only. The pass is checked again when the tab comes back into view or the phone reconnects; if that fails, an outlined notice above says it may be out of date, with "Check again". There is no PIN entry yet (T3.3).
+**`/r/#` as built in T3.1.** Order: the verdict on a solid colour block (go, wait or stop, with "Delivery pass" and the number, the reason, then day and time with "{item} for {customer}, from {vendor}"; the day and time go when the time is over), barrier, then "Gate code" (landmark under it) or, with no gate code, "Where to stop" with the landmark in a 3px box, then the note and "Open map" (a Google Maps link, only when there is a pin), then the customer as a contact ("your customer"). Missing details are left out; with no directions at all it says "No directions yet." and, if there is a number, "Call {customer} to ask." Under the verdict: "Call first." where there is a number, otherwise "Ask {vendor} before you leave." (the rider's card has no vendor number). Cancelled and delivered show the verdict and barrier only (delivered says "Delivery recorded."). The pass is checked again when the tab comes back into view or the phone reconnects; if that fails, an outlined notice above says it may be out of date, with "Check again".
+
+**`/r/#` as built in T3.3.** On a **confirmed** pass, including when its time is over, a block "Customer’s PIN" holds the entry. It comes right after the directions when the verdict is GO, and after the customer's contact when the verdict says to call first. It is one large box (display font, spaced digits, 2px border) that opens the phone's number keyboard and keeps only digits, so "0042" stays "0042" and a pasted "12 a3-4" becomes "1234". Nothing is sent until "Confirm delivery" is pressed; with fewer than four digits it says "Enter all 4 digits." and focuses the box. There is no auto-submit, so a typo never costs a try.
+
+| State | What shows |
+|---|---|
+| Fewer than 5 tries left | "{n} tries left." under the box, in red from 2 and fewer (the card's own number counts at the start) |
+| Sending | Button "Checking…", the box keeps focus (so the phone keyboard stays up) but ignores typing, no second send |
+| Wrong PIN | The box is cleared and stays focused (the button does not take focus from it); a notice says "That PIN is not correct. {n} tries left." (no second "tries left" line) |
+| Last try wrong, or locked | The box is replaced by a red notice: "PIN locked. Ask {vendor} to confirm the delivery." (the rider has no vendor number on purpose) |
+| Network failure, timeout, server error | The not-recorded notice; the digits stay in the box; the same button tries again |
+| The pass changed (cancelled, new time, closed by the vendor, link gone) | The pass is asked for again, so the verdict updates |
+| Delivered | The pass becomes DELIVERED and focus moves to its heading |
+
+Success is shown only when the server answers 200 with a delivered rider card. A pass that is awaiting, has a new time requested, or is finished shows no PIN block.
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 
@@ -231,7 +246,9 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 | GPS denied | "No problem. Type the landmark instead. To add your location, allow it in your browser, or open this page in Chrome or Safari." Shown at once, also when the browser refuses without asking (the X app) |
 | Unavailable | "This pass is no longer valid. Ask your vendor for a new one." |
 | Wrong PIN | "That PIN is not correct. 3 tries left." |
-| Not recorded | "Not yet recorded. Stay here until it is." |
+| Not recorded | "Network is poor. Not yet recorded. Stay here until it is. Try again." (also "This is taking too long…" and "Something went wrong on our side…" with the same middle). Never says delivered, and never says it failed |
+| PIN locked | "PIN locked. Ask {vendor} to confirm the delivery." |
+| Delivered (rider) | Verdict "DELIVERED", line "Delivery recorded." |
 | Growth prompt | "You sell too? Make your own delivery pass, free." |
 | WhatsApp to rider | "Good afternoon Musa.⏎⏎Delivery for Tunde from Ada's Closet, today, 2PM to 4PM.⏎⏎Open this when you are on your way:⏎{link}". Without a rider name: "Good afternoon.⏎⏎Delivery for Tunde…" |
 | WhatsApp to yourself | "My private DropNod link for Tunde's delivery (sneakers, today, 2PM to 4PM).⏎⏎Keep it safe:⏎{link}" |

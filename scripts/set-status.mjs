@@ -7,6 +7,7 @@
 //   --no-place   remove every direction, including the map pin
 //   --pin        add a map pin (in Lagos)
 //   --no-phone   remove the customer's number
+//   --attempts N use N of the rider's 5 PIN tries (4 leaves one; 5 locks the pass). Without it, none are used
 //   --passed     move the delivery window into the past (to see "That time has passed")
 //   --future     put the window back to about a day ahead
 //   --note-only  with RESCHEDULE_REQUESTED: the customer wrote a note but asked for no new time
@@ -18,7 +19,7 @@ const flag = (name) => process.argv.includes(name);
 const place = flag("--place");
 const valid = ["AWAITING_BUYER", "CONFIRMED", "RESCHEDULE_REQUESTED", "DELIVERED", "CANCELLED"];
 if (!valid.includes(status)) {
-  console.log(`Usage: yarn try:status <${valid.join(" | ")}> [--place | --open-street | --no-place] [--pin] [--no-phone] [--passed | --future] [--note-only]`);
+  console.log(`Usage: yarn try:status <${valid.join(" | ")}> [--place | --open-street | --no-place] [--pin] [--no-phone] [--attempts 0-5] [--passed | --future] [--note-only]`);
   process.exit(1);
 }
 
@@ -46,6 +47,12 @@ if (flag("--open-street")) {
 if (flag("--no-place")) sets.push("landmark=NULL", "gate_code=NULL", "instruction=NULL", "lat=NULL", "lng=NULL");
 if (flag("--pin")) sets.push("lat=6.5244", "lng=3.3792");
 if (flag("--no-phone")) sets.push("buyer_phone=NULL");
+const attempts = process.argv.includes("--attempts") ? Number(process.argv[process.argv.indexOf("--attempts") + 1]) : 0;
+if (!Number.isInteger(attempts) || attempts < 0 || attempts > 5) {
+  console.log("--attempts takes a whole number from 0 to 5.");
+  process.exit(1);
+}
+sets.push(`pin_attempts=${attempts}`);
 const sql = `UPDATE cards SET ${sets.join(", ")} WHERE id = (SELECT id FROM cards ORDER BY created_at DESC, rowid DESC LIMIT 1)`;
 
 const run = spawnSync("yarn", ["wrangler", "d1", "execute", "dropnod", "--local", "-c", "worker/wrangler.jsonc", "--command", `"${sql}"`], {

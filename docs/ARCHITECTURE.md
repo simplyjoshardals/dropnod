@@ -71,7 +71,7 @@ The prefilled message holds only the buyer's name, item and new status. It never
 2. **Third party:** taps the map link, which opens Google Maps.
 3. **Browser:** buyer gives the 4-digit PIN; rider enters it.
 4. **Server:** first spends one of five tries in one atomic update (so parallel guesses cannot exceed five), then compares the PIN, then marks `DELIVERED` in a second update that re-checks the pass is still confirmed.
-5. **Browser:** shows success. Without a connection, it says the delivery is **not yet recorded** and offers retry.
+5. **Browser:** shows success only when the server answers that the pass is delivered. Without a connection, or when the answer is slow or unclear, it says the delivery is **not yet recorded** and the rider presses the same button again (a repeat of the same PIN is safe).
 
 Pages refetch when they regain focus and have a refresh button. No realtime connection or polling.
 
@@ -143,10 +143,10 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
-components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
+components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass, PinEntry ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 app/new/              # /new: page.tsx (server) and NewPass.tsx (the form, client)
 app/r/                # /r/#: page.tsx (server) and RiderScreen.tsx (client)
-lib/client/           # api.ts (fetch with 10s timeout), storage.ts (safe localStorage), newPass.ts (form checks, request-id rule, failure wording), share.ts (WhatsApp message wording and wa.me links), cardState.ts (link from the address, response to screen state), useCard.ts (loads the card for a link; `replace()` puts a newer card on screen; `authed()` in api.ts sends the token in a header, with an optional JSON body), confirm.ts (the one-tap call and what its answer means for the screen), location.ts (one GPS reading: good, weak or why not), details.ts (saving where the rider should stop, through the confirm endpoint), maps.ts (the rider's map link)
+lib/client/           # api.ts (fetch with 10s timeout), storage.ts (safe localStorage), newPass.ts (form checks, request-id rule, failure wording), share.ts (WhatsApp message wording and wa.me links), cardState.ts (link from the address, response to screen state), useCard.ts (loads the card for a link; `replace()` puts a newer card on screen; `authed()` in api.ts sends the token in a header, with an optional JSON body), confirm.ts (the one-tap call and what its answer means for the screen), location.ts (one GPS reading: good, weak or why not), details.ts (saving where the rider should stop, through the confirm endpoint), maps.ts (the rider's map link), deliver.ts (sending the rider's PIN and what each answer means for the screen)
 shared/               # used by page and Worker: schemas.ts (Zod request bodies), phone.ts (normalising, display and as-you-type spacing of Nigerian numbers), status.ts (status rules), windows.ts (window and expiry rules), lagos.ts (Lagos days and window labels), card.ts (response types)
 worker/
   env.d.ts            # types the TOKEN_SECRET secret (not in wrangler.jsonc)

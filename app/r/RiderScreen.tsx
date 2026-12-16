@@ -5,11 +5,12 @@ import { Button } from "@/components/Button";
 import { CardMessage } from "@/components/CardMessage";
 import { Notice } from "@/components/Notice";
 import { RiderPass, RiderSkeleton } from "@/components/RiderPass";
+import { deliverWithPin } from "@/lib/client/deliver";
 import { useCard } from "@/lib/client/useCard";
 import type { RiderCard } from "@/shared/card";
 
 export function RiderScreen() {
-  const { state, retry, stale, checking, checkAgain } = useCard<RiderCard>("r", { refreshOnReturn: true });
+  const { state, retry, replace, stale, checking, checkAgain, token } = useCard<RiderCard>("r", { refreshOnReturn: true });
 
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-10 pt-6">
@@ -28,7 +29,12 @@ export function RiderScreen() {
               </Button>
             </div>
           )}
-          <RiderPass card={state.card} />
+          <RiderPass
+            card={state.card}
+            deliver={(pin) => (token ? deliverWithPin(token, pin) : Promise.resolve({ kind: "changed" as const }))}
+            onCard={replace}
+            onChanged={checkAgain}
+          />
         </>
       )}
       {state.kind !== "loading" && state.kind !== "ready" && <CardMessage kind={state.kind} onRetry={retry} />}

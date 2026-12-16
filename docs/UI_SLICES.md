@@ -14,7 +14,7 @@ Each slice is UI plus the backend it needs, usable end to end. The core flow com
   - Covers: `/c/#` (loading, unavailable, one-tap confirm, details, GPS denied or weak, PIN, barrier lift, vendor message button), `GET /api/card`, `seen`, `confirm`
   - Done when: confirming survives a reload; a customer link cannot do vendor actions; no GPS still works
 
-- [ ] **3. Rider delivers** (8h) **RISKY: PIN and field filtering**
+- [x] **3. Rider delivers** (8h) **RISKY: PIN and field filtering**
   - Covers: `/r/#` (all verdicts, gate code, map, call, PIN entry, wrong, locked, not recorded), `deliver`
   - Done when: the correct PIN delivers; the sixth try is locked; the response has no PIN or vendor number
 

@@ -1,9 +1,14 @@
+"use client";
+
 import { NavigationArrowIcon } from "@phosphor-icons/react/dist/ssr";
+import { useEffect, useRef } from "react";
 import { Barrier } from "@/components/Barrier";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ContactBlock } from "@/components/ContactBlock";
 import { LinkButton } from "@/components/LinkButton";
 import { PassBlock } from "@/components/PassBlock";
+import { PinEntry } from "@/components/PinEntry";
+import type { DeliverOutcome } from "@/lib/client/deliver";
 import { directionsUrl } from "@/lib/client/maps";
 import { firstName } from "@/lib/client/share";
 import { restingBarrier } from "@/shared/barrier";
@@ -40,7 +45,7 @@ export function riderVerdict(card: RiderCard): Verdict {
     case "CANCELLED":
       return { word: "Do not leave", tone: "stop", line: `${card.vendorName} cancelled this delivery.` };
     case "DELIVERED":
-      return { word: "Delivered", tone: "go", line: `${card.item} for ${buyer}.` };
+      return { word: "Delivered", tone: "go", line: "Delivery recorded." };
     case "RESCHEDULE_REQUESTED":
       return { word: "Do not leave", tone: "stop", line: `${buyer} asked for a new time. Wait for ${card.vendorName}.` };
     case "AWAITING_BUYER":
@@ -54,14 +59,52 @@ export function riderVerdict(card: RiderCard): Verdict {
   }
 }
 
-/** What the rider sees once their link has loaded. Anything the customer did not give is left out. */
-export function RiderPass({ card }: { card: RiderCard }) {
+/**
+ * What the rider sees once their link has loaded. Anything the customer did not give is left out.
+ * `deliver` sends the PIN and says what happened; `onCard` shows the delivered pass; `onChanged` asks for a
+ * fresh look at the pass when saying yes or no is no longer possible.
+ */
+export function RiderPass({
+  card,
+  deliver,
+  onCard,
+  onChanged,
+}: {
+  card: RiderCard;
+  deliver: (pin: string) => Promise<DeliverOutcome>;
+  onCard: (card: RiderCard) => void;
+  onChanged: () => void;
+}) {
   const verdict = riderVerdict(card);
   const finished = card.status === "DELIVERED" || card.status === "CANCELLED";
   const passed = card.serverNow >= card.windowEnd;
   const buyer = firstName(card.buyerName);
   const map = directionsUrl(card.lat, card.lng);
   const nothing = !card.gateCode && !card.landmark && !card.instruction && !map;
+
+  // Once delivered, move to the new heading so a screen reader says "Delivered".
+  const heading = useRef<HTMLHeadingElement>(null);
+  const was = useRef(card.status);
+  useEffect(() => {
+    if (card.status === "DELIVERED" && was.current !== "DELIVERED") heading.current?.focus();
+    was.current = card.status;
+  }, [card.status]);
+
+  const contact = card.buyerPhone ? <ContactBlock name={buyer} role="your customer" phone={card.buyerPhone} /> : null;
+  // Only a confirmed pass can be closed with a PIN. Late is fine: riders run late.
+  const pinEntry =
+    card.status === "CONFIRMED" ? (
+      <PinEntry
+        triesLeft={card.pinTriesLeft}
+        vendorName={card.vendorName}
+        buyerName={buyer}
+        deliver={deliver}
+        onDelivered={onCard}
+        onChanged={onChanged}
+      />
+    ) : null;
+  // When the verdict says to call first, the call comes before the PIN; otherwise the handover comes first.
+  const callFirst = verdict.tone === "wait";
 
   return (
     <article className="overflow-hidden rounded-pass border-2 border-ink bg-ground">
@@ -71,6 +114,8 @@ export function RiderPass({ card }: { card: RiderCard }) {
           <span className="font-bold tracking-widest">No. {card.passNo.toUpperCase()}</span>
         </p>
         <h1
+          ref={heading}
+          tabIndex={-1}
           className={`mt-2 break-words font-display uppercase leading-[0.95] ${
             verdict.word === "Go" ? "text-[length:min(6rem,28vw)]" : "text-[length:min(4rem,15vw)]"
           }`}
@@ -133,7 +178,8 @@ export function RiderPass({ card }: { card: RiderCard }) {
             </PassBlock>
           )}
 
-          {card.buyerPhone && <ContactBlock name={buyer} role="your customer" phone={card.buyerPhone} />}
+          {callFirst ? contact : pinEntry}
+          {callFirst ? pinEntry : contact}
         </>
       )}
     </article>

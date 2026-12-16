@@ -131,7 +131,7 @@ Mistakes here leak data or fake a delivery.
   - Build: `deliver` with the two atomic updates
   - Done when: Wrong sixth try is locked; 20 parallel guesses check at most 5
   - Depends on: T2.1
-- [ ] **T3.3 PIN entry** (2h)
+- [x] **T3.3 PIN entry** (2h)
   - Build: Number keypad, tries left, locked, "not yet recorded"
   - Done when: Offline never shows success
   - Depends on: T3.1, T3.2

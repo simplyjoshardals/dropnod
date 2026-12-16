@@ -196,7 +196,9 @@ describe("GET /api/card: bad tokens all look the same", () => {
     const { links } = await create();
     const token = tokenOf(links.customer);
     const [id, role, sig] = token.split(".");
-    const flipped = sig.slice(0, -1) + (sig.endsWith("A") ? "B" : "A");
+    // The first character, not the last: the last one carries only 4 meaningful bits, so changing it to a
+    // neighbour (A to B) can decode to the same signature and the test would pass or fail by chance.
+    const flipped = (sig.startsWith("A") ? "B" : "A") + sig.slice(1);
     await expectGone(await get(`${id}.${role}.${flipped}`));
     await expectGone(await get(`${"x".repeat(id.length)}.${role}.${sig}`));
     await expectGone(await get("not-a-token"));

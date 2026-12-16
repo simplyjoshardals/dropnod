@@ -1,6 +1,6 @@
 # DECISIONS.md: DropNod
 
-*Architecture decision records for everything built from T0.1 to T3.2 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+*Architecture decision records for everything built from T0.1 to T3.3 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
 
 **How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
 
@@ -52,6 +52,7 @@
 | 034 | Where the rider stops: replace only, weak GPS | Accepted |
 | 035 | The rider pass: verdict first, check again on return | Accepted |
 | 036 | Delivering with the PIN: spend the try first | Accepted |
+| 037 | The rider PIN entry: never show success on a guess | Accepted |
 
 ---
 
@@ -484,6 +485,24 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Reconsider if** riders are locked out by honest typing mistakes (a limit of five is tight), or the real database lets more than five through.
 
+### 037. The rider PIN entry: never show success on a guess
+**Status:** Accepted (T3.3). **Where:** `lib/client/deliver.ts`, `components/PinEntry.tsx`, `components/RiderPass.tsx`, DESIGN.md.
+
+**Context.** A rider at a door, on a poor network, is told "delivered" or "not delivered" and the vendor and customer act on it.
+
+**Decision.**
+- **Success is shown only for a 200 whose card is a rider card with status DELIVERED.** Offline, a timeout, a server error and a 200 that is not delivered are all "not yet recorded", with the digits kept. A timeout may have been saved, so it is never called a failure either. The retry is safe because the same PIN again after it worked is a success (036).
+- **The phone's own number keyboard, no custom keypad.** One box, digits only, leading zeros kept. A custom keypad would break paste and accessibility.
+- **Nothing is sent until the button is pressed.** An auto-submit on the fourth digit would spend one of five tries on a typo. The client also checks "four digits" with the same schema as the Worker, so a typo is never sent.
+- **A wrong PIN clears the box; a failure to reach the server keeps it.** A wrong PIN kept in the box invites resending it.
+- **The box keeps focus when the button is pressed.** An iPhone shows its keyboard only for a focus made inside the tap, and focusing after the answer arrives left the box without one. So the button does not take focus, the box is focused again inside the tap, and it is not read-only while checking (typing is ignored instead). Not yet checked on an iPhone after this change (see the open items); it was checked in a desktop browser.
+- **Order depends on the verdict.** On GO the PIN comes before the customer's contact; when the verdict says to call first, the contact comes first.
+- **Locked says "Ask {vendor} to confirm the delivery",** with no number: the rider response carries no vendor phone on purpose (DATA_MODEL). The rider already works for the vendor and reaches them outside the app.
+
+**Consequences.** A locked pass can only be closed by the vendor (T4). A rider who opens the link on a pass that is still awaiting sees no PIN block, so they must ask the customer to tap yes first (036).
+
+**Reconsider if** riders cannot find the PIN block, or honest typing mistakes lock passes.
+
 ---
 
 ## Changes of mind
@@ -512,5 +531,5 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
-- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. Not yet checked: the rider link opened from WhatsApp. T3.2 (deliver) was checked only on a local Worker and database; the deployed Worker needs `yarn deploy:api` before it can be used.
+- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. The rider link was opened from WhatsApp on an iPhone (seen during the T3.3 check). T3.2 (deliver) and T3.3 (PIN entry) were checked on the deployed site on an iPhone: a wrong PIN with the tries left, the locked state, and "not yet recorded" in airplane mode. A successful delivery was not seen on a phone, and neither was an Android phone. Whether the phone keyboard now stays up after a wrong PIN on an iPhone (037) is not yet checked. The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless; the test that tampers with a signature now changes the first character.
 - Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.
