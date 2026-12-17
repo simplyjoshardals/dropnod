@@ -8,24 +8,13 @@ import { ContactBlock } from "@/components/ContactBlock";
 import { LinkButton } from "@/components/LinkButton";
 import { PassBlock } from "@/components/PassBlock";
 import { PinEntry } from "@/components/PinEntry";
+import { type Verdict, VerdictHeader } from "@/components/VerdictHeader";
 import type { DeliverOutcome } from "@/lib/client/deliver";
 import { directionsUrl } from "@/lib/client/maps";
 import { firstName } from "@/lib/client/share";
 import { restingBarrier } from "@/shared/barrier";
 import type { RiderCard } from "@/shared/card";
 import { formatDay, formatWindow } from "@/shared/lagos";
-
-const TONES = {
-  go: "bg-go text-on-go",
-  wait: "bg-wait text-on-wait",
-  stop: "bg-stop text-on-stop",
-} as const;
-
-export interface Verdict {
-  word: string;
-  tone: keyof typeof TONES;
-  line: string;
-}
 
 /** "Today, 2PM to 4PM" to start a line, "today, 2PM to 4PM" inside a sentence. */
 const whenText = (card: RiderCard, startOfLine = true) => {
@@ -108,27 +97,18 @@ export function RiderPass({
 
   return (
     <article className="overflow-hidden rounded-pass border-2 border-ink bg-ground">
-      <header className={`px-[20px] pb-4 pt-4 ${TONES[verdict.tone]}`}>
-        <p className="flex items-center justify-between gap-3">
-          <span>Delivery pass</span>
-          <span className="font-bold tracking-widest">No. {card.passNo.toUpperCase()}</span>
-        </p>
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className={`mt-2 break-words font-display uppercase leading-[0.95] ${
-            verdict.word === "Go" ? "text-[length:min(6rem,28vw)]" : "text-[length:min(4rem,15vw)]"
-          }`}
-        >
-          {verdict.word}
-        </h1>
-        <p className="mt-2 break-words text-lead font-bold">{verdict.line}</p>
-        {/* The time lives here, so the gate code is on the first screen. A time that is over is in the line above. */}
-        <p className="mt-2 break-words">
+      {/* The time lives here, so the gate code is on the first screen. A time that is over is in the line above. */}
+      <VerdictHeader
+        verdict={verdict}
+        passNo={card.passNo}
+        headingRef={heading}
+        small={
+          <>
           {!finished && !passed && `${whenText(card)} · `}
           {card.item} for {card.buyerName}, from {card.vendorName}
-        </p>
-      </header>
+          </>
+        }
+      />
 
       <div className="px-[20px]">
         <Barrier state={restingBarrier(card.status)} className="mb-3 mt-3" />

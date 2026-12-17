@@ -142,7 +142,7 @@ Mistakes here leak data or fake a delivery.
 
 Many actions, familiar work.
 
-- [ ] **T4.1 Vendor pass** (2h)
+- [x] **T4.1 Vendor pass** (2h)
   - Build: `/v/#` status, opened or not, details, share again
   - Done when: All five statuses render from seed data
   - Depends on: T2.1

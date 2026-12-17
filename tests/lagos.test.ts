@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  availableWindows, formatDate, formatDateLong, formatDayMonth, formatDay, formatWindow, formatWindowShort, lagosDate, lagosMidnight, midnightOfDate,
+  availableWindows, formatTime, formatDate, formatDateLong, formatDayMonth, formatDay, formatWindow, formatWindowShort, lagosDate, lagosMidnight, midnightOfDate,
 } from "@/shared/lagos";
 
 // 13 Dec 2026, 00:00 in Lagos is 12 Dec 23:00 UTC.
@@ -78,5 +78,14 @@ describe("formatting", () => {
     } finally {
       process.env.TZ = original;
     }
+  });
+});
+
+describe("formatTime", () => {
+  it("reads the clock in Lagos with minutes", () => {
+    const at = (h: number, m: number) => MID + h * H + m * 60;
+    expect([at(9, 14), at(12, 5), at(0, 0), at(13, 59), at(23, 7)].map(formatTime)).toEqual([
+      "9:14AM", "12:05PM", "12:00AM", "1:59PM", "11:07PM",
+    ]);
   });
 });

@@ -87,7 +87,21 @@ Implementation (`components/Barrier.tsx`): fixed 112px height so nothing shifts;
 
 On the customer pass the verdict is the heading, in ink; the barrier and the words carry the state. A live pass whose time is over reads THAT TIME HAS PASSED.
 
-Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
+Vendor wording (verdict on the vendor's pass, T4.1):
+
+| Vendor's pass | Verdict | Colour | Line under it |
+|---|---|---|---|
+| Awaiting | NO REPLY | wait | "{customer} has not said yes yet." |
+| Awaiting, time over | TIME PASSED | wait | "{customer} did not reply before {time}." |
+| Confirmed | EXPECTED | go | "{customer} confirmed." |
+| Confirmed, time over | TIME PASSED | wait | "The time was {time}. It is not delivered yet." |
+| Confirmed, five wrong PINs | PIN LOCKED | stop | "{rider} used all 5 tries. Only you can close this pass now." |
+| New time requested | WANTS A NEW TIME | wait | "{customer} asked to move this delivery." |
+| Delivered with the PIN | DELIVERED | go | "With the customer's PIN, {when}." |
+| Delivered without the PIN | DELIVERED WITHOUT PIN | wait | "Closed {when}. Reason: {reason}." |
+| Cancelled | CANCELLED | stop | "You cancelled this delivery." |
+
+A locked PIN outranks a time that is over.
 
 ## 4. Component patterns
 
@@ -98,8 +112,11 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `PassBlock` | Paper section separated by dashed tear lines |
 | `DirectionsBlock` | "Where should the rider stop?": the form, its location states, and the saved summary with "Change directions" |
 | `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button (left out for the customer's PIN, which is read out). `size="gate"`: up to 72px in a 3px box, smaller for longer codes, wrapping beyond 8 characters |
-| `ContactBlock` | Name and role, the number as text, "Call" (and "WhatsApp" for a confirmed vendor). Customer and rider passes |
+| `ContactBlock` | Name and role, an optional line under the name, the number as text, "Call" (and "WhatsApp" for a confirmed vendor). Customer, rider and vendor passes |
+| `VerdictHeader` | The coloured top of the rider's and the vendor's pass: "Delivery pass" and the number, the verdict, the reason, one small line. Only "Go" gets the largest size |
 | `RiderPass` | The rider's verdict (with the time), directions, map link, PIN entry and customer contact |
+| `VendorPass` | The vendor's verdict, the new time asked for, customer and rider contacts, directions and "Send again" |
+| `StaleBar` | An outlined notice with "Check again", above a rider or vendor pass whose latest check failed |
 | `PinEntry` | The rider types the customer's 4-digit PIN: number keyboard, digits only, tries left, locked, not yet recorded |
 | `Badge` | Used only in the logbook: icon + word |
 | `Dialog` | Native `<dialog>`, for cancel and delete only |
@@ -107,7 +124,8 @@ Vendor wording: NO REPLY, EXPECTED, WANTS A NEW TIME, DELIVERED, CANCELLED.
 | `ChoiceButtons` | Real radio buttons drawn as large buttons in a fieldset with a legend. Used for day and time window. Times in the display font. Columns stack when text is large |
 | `LinkButton` | A real link drawn as a button, opens in a new tab. Used for the WhatsApp buttons so they work in in-app browsers |
 | `CopyButton` | "Copy" beside a link; says "Copied". If the browser blocks copying, it selects the link and says "Press copy" |
-| `SharePanel` | The created state of `/new`: a green box that is the page heading, three WhatsApp buttons, folded links, "Create another pass" |
+| `ShareButtons` | Send to the customer, send to the rider, (optionally) send to yourself, and the links to show or copy. Used right after creating a pass and for "Send again" |
+| `SharePanel` | The created state of `/new`: a green box that is the page heading, `ShareButtons`, "Create another pass" |
 | `CardMessage` | Full-width block for a link that did not load: stop colour for an unavailable link (never says why), wait colour with "Try again" for offline, timeout, server down and rate limited |
 | `CustomerPass` | What `/c/` shows once loaded, and its matching loading skeleton (same height class of blocks, so nothing jumps) |
 | `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
@@ -141,7 +159,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 
 **Number boxes (`/new`).** Numbers that start with 0 are spaced as they are typed, as `0803 123 4567` (4-3-4, at most 11 digits), and the cursor stays where the person is typing, also when editing in the middle. Pasted numbers with dashes or brackets are re-spaced. Numbers typed in another form (`+234…`, `234…`, `803…`) are left exactly as typed, and are accepted. The server still receives and stores only the normalised `234…` form.
 | `/v/` | Gate logbook of today and upcoming | empty, partial, storage blocked |
-| `/v/#` | Pass, customer opened or not, rider add/swap, reschedule actions, share, opt-in | 5 statuses, PIN locked, delivered with or without PIN |
+| `/v/#` | Pass, customer opened or not, rider add/swap (T4.2), reschedule actions (T4.4), cancel and no-PIN delivery (T4.5), send again | 5 statuses, PIN locked, delivered with or without PIN |
 | `/c/#` | Question with day and time, buttons or PIN, then where the rider stops, vendor and rider contacts | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
 
 **Every customer screen and how to see it locally.** Start `yarn dev:api` and `yarn dev`, make a pass at `/new`, open its customer link, then:
@@ -216,6 +234,16 @@ A save that fails keeps everything typed and says so in a notice above the butto
 | Delivered | The pass becomes DELIVERED and focus moves to its heading |
 
 Success is shown only when the server answers 200 with a delivered rider card. A pass that is awaiting, has a new time requested, or is finished shows no PIN block.
+
+**`/v/#` as built in T4.1.** The page shows a pass and sends its links again; the vendor's actions arrive in T4.2 to T4.5. Order: the verdict on a coloured block (the words above, "Delivery pass" and the number, the reason, then "{item} for {customer}" with the day and time), the barrier, then:
+
+- **"Time they asked for"** while a new time is requested: the day and time, the customer's note, and "It was set for {time}." (no buttons until T4.4);
+- **The customer:** name, whether they opened their link ("Not opened yet." or "Opened today, 9:14AM."), the number as text, and "Call". The opened line is left out once the pass is delivered or cancelled. A link-preview robot never counts as opened;
+- **The rider** with "Call", or "No rider added yet.";
+- **"Where the rider stops":** landmark, gate code, note and "Open map" (only with a pin), or "{customer} has not added directions yet.";
+- **"Send again":** "Send to customer", "Send to rider" and "Show or copy the links" (including the vendor's own private link). There is no "Save my link", since the vendor is already on it.
+
+A delivered or cancelled pass shows only the verdict, barrier and customer contact. The time appears once in the header: in the reason line when it is over, under it otherwise. The page asks for the pass again when the tab returns, with the same "may be out of date" bar and "Check again" as the rider's. `/v/` without a `#` is still the "link not working" screen until the logbook (slice 5).
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 

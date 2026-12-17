@@ -1,10 +1,9 @@
 "use client";
 
 import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
-import { Button } from "@/components/Button";
 import { CardMessage } from "@/components/CardMessage";
-import { Notice } from "@/components/Notice";
 import { RiderPass, RiderSkeleton } from "@/components/RiderPass";
+import { StaleBar } from "@/components/StaleBar";
 import { deliverWithPin } from "@/lib/client/deliver";
 import { useCard } from "@/lib/client/useCard";
 import type { RiderCard } from "@/shared/card";
@@ -21,14 +20,7 @@ export function RiderScreen() {
       {state.kind === "loading" && <RiderSkeleton slow={state.slow} />}
       {state.kind === "ready" && (
         <>
-          {stale && (
-            <div className="mb-4 flex flex-col gap-3">
-              <Notice tone="plain">This may be out of date. We could not check for changes. Check your internet.</Notice>
-              <Button variant="secondary" onClick={checkAgain} disabled={checking} aria-busy={checking}>
-                {checking ? "Checking…" : "Check again"}
-              </Button>
-            </div>
-          )}
+          {stale && <StaleBar checking={checking} onCheck={checkAgain} />}
           <RiderPass
             card={state.card}
             deliver={(pin) => (token ? deliverWithPin(token, pin) : Promise.resolve({ kind: "changed" as const }))}

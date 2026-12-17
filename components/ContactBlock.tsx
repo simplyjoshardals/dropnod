@@ -9,7 +9,20 @@ import { formatPhone } from "@/shared/phone";
  * One person to reach: who, their number written out once (`tel:` fails in some in-app browsers),
  * and Call. With `message` there is a WhatsApp button beside Call.
  */
-export function ContactBlock({ name, role, phone, message }: { name: string; role?: string; phone: string; message?: string }) {
+export function ContactBlock({
+  name,
+  role,
+  phone,
+  message,
+  note,
+}: {
+  name: string;
+  role?: string;
+  phone: string;
+  message?: string;
+  /** A line under the name, such as when the customer opened their link. */
+  note?: string;
+}) {
   const number = <p className="select-all whitespace-nowrap text-lead">{formatPhone(phone)}</p>;
   const call = (
     <a href={`tel:+${phone}`} aria-label={`Call ${name}`} className={buttonClasses("secondary", "text-center")}>
@@ -23,6 +36,7 @@ export function ContactBlock({ name, role, phone, message }: { name: string; rol
         <span className="font-bold">{name}</span>
         {role && <span className="text-ink-soft">, {role}</span>}
       </h2>
+      {note && <p className="text-ink-soft">{note}</p>}
       {number}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-3">
         {call}

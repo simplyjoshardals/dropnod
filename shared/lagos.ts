@@ -43,6 +43,13 @@ function hourLabel(h: number): string {
   return `${hour12}${h < 12 || h === 24 ? "AM" : "PM"}`;
 }
 
+/** The clock time of a moment: 9:14AM, 12:05PM. */
+export function formatTime(ts: number): string {
+  const minutes = new Date((ts + OFFSET) * 1000).getUTCMinutes();
+  const hour = hourLabel(lagosHour(ts));
+  return `${hour.slice(0, -2)}:${String(minutes).padStart(2, "0")}${hour.slice(-2)}`;
+}
+
 /** 2PM to 4PM */
 export function formatWindow(start: number): string {
   return `${hourLabel(lagosHour(start))} to ${hourLabel(lagosHour(start + WINDOW_SECONDS))}`;

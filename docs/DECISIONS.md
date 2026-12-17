@@ -1,6 +1,6 @@
 # DECISIONS.md: DropNod
 
-*Architecture decision records for everything built from T0.1 to T3.3 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+*Architecture decision records for everything built from T0.1 to T4.1 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
 
 **How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
 
@@ -53,6 +53,7 @@
 | 035 | The rider pass: verdict first, check again on return | Accepted |
 | 036 | Delivering with the PIN: spend the try first | Accepted |
 | 037 | The rider PIN entry: never show success on a guess | Accepted |
+| 038 | The vendor's pass: read first, one verdict, share again | Accepted |
 
 ---
 
@@ -503,6 +504,24 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Reconsider if** riders cannot find the PIN block, or honest typing mistakes lock passes.
 
+### 038. The vendor's pass: read first, one verdict, share again
+**Status:** Accepted (T4.1). **Where:** `components/VendorPass.tsx`, `VerdictHeader.tsx`, `StaleBar.tsx`, `ShareButtons.tsx`, `app/v/`, DESIGN.md.
+
+**Context.** The vendor needs to see at a glance what is happening with a delivery, and to send its links again, before the controls (rider, new time, cancel, close without a PIN) exist.
+
+**Decision.**
+- **The page is read-only plus "Send again".** The controls come in T4.2 to T4.5. Until T4.4 a vendor sees a new-time request but cannot answer it in the app, and until T4.5 a locked PIN says only the vendor can close the pass but offers no button to do it.
+- **One verdict, in the vendor's words.** Eight states, not five: time over (nobody answered, or confirmed but not delivered), a locked PIN (which outranks a time that is over) and a delivery closed without the PIN (labelled, with its reason) get their own.
+- **The header and the "may be out of date" bar are shared with the rider screen,** and the send buttons are shared with the screen after creating a pass, so the WhatsApp messages and the look exist once.
+- **"Opened" means the customer opened their link,** shown as "Not opened yet." or the time, and only while the delivery can still happen.
+- **"Send again" shows only on an open pass,** with no "Save my link": the vendor is already on their link.
+- **The time is shown once** in the header, and a new time has its own block.
+- **The page asks again when the tab returns,** because a vendor will wait for the customer's yes.
+
+**Consequences.** The vendor's links are built from the page's own address, so they work on any host. `/v/` without a `#` stays "unavailable" until the logbook.
+
+**Reconsider if** vendors cannot find the number to call or the opened time, or the page is too long on a phone.
+
 ---
 
 ## Changes of mind
@@ -531,5 +550,5 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
-- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. The rider link was opened from WhatsApp on an iPhone (seen during the T3.3 check). T3.2 (deliver) and T3.3 (PIN entry) were checked on the deployed site on an iPhone: a wrong PIN with the tries left, the locked state, and "not yet recorded" in airplane mode. A successful delivery was not seen on a phone, and neither was an Android phone. Whether the phone keyboard now stays up after a wrong PIN on an iPhone (037) is not yet checked. The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless; the test that tampers with a signature now changes the first character.
+- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. The rider link was opened from WhatsApp on an iPhone (seen during the T3.3 check). T4.1 (the vendor pass) was checked in a browser against a local site: every state, the customer's WhatsApp message from "Send to customer", and the rider screen after its header was shared with the vendor pass. It has not been checked on the deployed site or an Android phone. The pass number on every screen is the first four characters of the card id (`serialize.ts`), so it can contain `_` and `-` and look-alike characters (0 and O, 1 and l and I), although people are meant to read it out. It is display only, so it could be made from a clearer alphabet with no migration; this is a contract change and has not been decided. T3.2 (deliver) and T3.3 (PIN entry) were checked on the deployed site on an iPhone: a wrong PIN with the tries left, the locked state, and "not yet recorded" in airplane mode. A successful delivery was not seen on a phone, and neither was an Android phone. Whether the phone keyboard now stays up after a wrong PIN on an iPhone (037) is not yet checked. The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless; the test that tampers with a signature now changes the first character.
 - Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.

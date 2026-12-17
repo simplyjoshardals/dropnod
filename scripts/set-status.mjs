@@ -7,6 +7,7 @@
 //   --no-place   remove every direction, including the map pin
 //   --pin        add a map pin (in Lagos)
 //   --no-phone   remove the customer's number
+//   --no-pin     with DELIVERED: closed without the PIN, with a reason (what the vendor sees)
 //   --attempts N use N of the rider's 5 PIN tries (4 leaves one; 5 locks the pass). Without it, none are used
 //   --passed     move the delivery window into the past (to see "That time has passed")
 //   --future     put the window back to about a day ahead
@@ -19,7 +20,7 @@ const flag = (name) => process.argv.includes(name);
 const place = flag("--place");
 const valid = ["AWAITING_BUYER", "CONFIRMED", "RESCHEDULE_REQUESTED", "DELIVERED", "CANCELLED"];
 if (!valid.includes(status)) {
-  console.log(`Usage: yarn try:status <${valid.join(" | ")}> [--place | --open-street | --no-place] [--pin] [--no-phone] [--attempts 0-5] [--passed | --future] [--note-only]`);
+  console.log(`Usage: yarn try:status <${valid.join(" | ")}> [--place | --open-street | --no-place] [--pin] [--no-phone] [--attempts 0-5] [--no-pin] [--passed | --future] [--note-only]`);
   process.exit(1);
 }
 
@@ -27,13 +28,17 @@ if (!valid.includes(status)) {
 const sets = [
   `status='${status}'`,
   "delivered_at=" + (status === "DELIVERED" ? "unixepoch()" : "NULL"),
-  "delivered_via=" + (status === "DELIVERED" ? "'PIN'" : "NULL"),
-  "no_pin_reason=NULL",
+  "delivered_via=" + (status === "DELIVERED" ? (flag("--no-pin") ? "'NO_PIN'" : "'PIN'") : "NULL"),
+  "no_pin_reason=" + (status === "DELIVERED" && flag("--no-pin") ? "'Left with security'" : "NULL"),
   "reschedule_start=" + (status === "RESCHEDULE_REQUESTED" && !flag("--note-only") ? "window_start + 7200" : "NULL"),
   "reschedule_note=" + (status === "RESCHEDULE_REQUESTED" ? "'Please can it be later? I will be at work.'" : "NULL"),
 ];
 if (flag("--passed")) sets.push("window_start=unixepoch()-14400", "window_end=unixepoch()-7200", "expires_at=unixepoch()+86400");
 if (flag("--future")) sets.push("window_start=(unixepoch()/3600+26)*3600", "window_end=(unixepoch()/3600+26)*3600+7200");
+if (flag("--no-pin") && status !== "DELIVERED") {
+  console.log("--no-pin only goes with DELIVERED.");
+  process.exit(1);
+}
 if (flag("--passed") && flag("--future")) {
   console.log("Choose --passed or --future, not both.");
   process.exit(1);
