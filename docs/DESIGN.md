@@ -111,11 +111,13 @@ A locked PIN outranks a time that is over.
 | `Field` | Label above, 56px input, 2px border, error below with a warning icon. Never placeholder as label |
 | `PassBlock` | Paper section separated by dashed tear lines |
 | `DirectionsBlock` | "Where should the rider stop?": the form, its location states, and the saved summary with "Change directions" |
+| `RiderBlock` | The vendor's rider on `/v/#`: the contact with "Change rider", or "No rider added yet." with "Add rider"; the form (name, number); and, after a save, a block with "Send to {rider}" above the contact |
+| Warning line | Bold text with a warning icon and no box, for a consequence the person must read before they act ("{rider} loses access to this pass as soon as you save."). It is not an alert: `Notice` is for a result (an error, offline, a conflict) |
 | `CodeBlock` | Gate code or PIN in display font with letter spacing, "Copy" button (left out for the customer's PIN, which is read out). `size="gate"`: up to 72px in a 3px box, smaller for longer codes, wrapping beyond 8 characters |
-| `ContactBlock` | Name and role, an optional line under the name, the number as text, "Call" (and "WhatsApp" for a confirmed vendor). Customer, rider and vendor passes |
+| `ContactBlock` | Name and role, an optional line under the name, the number as text, "Call" (and "WhatsApp" for a confirmed vendor), and optionally one more button after them (the vendor's "Change rider"). Customer, rider and vendor passes |
 | `VerdictHeader` | The coloured top of the rider's and the vendor's pass: "Delivery pass" and the number, the verdict, the reason, one small line. Only "Go" gets the largest size |
 | `RiderPass` | The rider's verdict (with the time), directions, map link, PIN entry and customer contact |
-| `VendorPass` | The vendor's verdict, the new time asked for, customer and rider contacts, directions and "Send again" |
+| `VendorPass` | The vendor's verdict, the new time asked for, customer contact, the rider (`RiderBlock`), directions and "Send again" |
 | `StaleBar` | An outlined notice with "Check again", above a rider or vendor pass whose latest check failed |
 | `PinEntry` | The rider types the customer's 4-digit PIN: number keyboard, digits only, tries left, locked, not yet recorded |
 | `Badge` | Used only in the logbook: icon + word |
@@ -184,6 +186,23 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 | Offline, timeout, server down, rate limited, link not working | `/c/#demo-offline`, `demo-timeout`, `demo-server-down`, `demo-rate-limited`, `demo-unavailable` |
 | Real link problems | open `/c/` with no `#…`, with `#nonsense`, with a changed character in the link, or with the vendor or rider link (printed by `yarn try:card`) |
 | Offline for real | switch the phone to flight mode before opening the link |
+
+**The rider block on `/v/#` and how to see it locally.** Start `yarn dev:api` and `yarn dev`, make a pass at `/new` (with a rider), open its vendor link (the page you land on, or `yarn try:card`), then:
+
+| State | How |
+|---|---|
+| Change rider (form with the warning) | tap "Change rider" |
+| Add a rider | make a pass at `/new` with no rider details, open its vendor link, tap "Add rider" |
+| Errors under the boxes | tap "Replace {rider}" with empty boxes, or type `12345` as the number |
+| Saved, with "Send to {rider}" | fill in a name and a number such as `08023334444`, save |
+| The old rider link no longer works | before the swap copy the rider link (under "Show or copy the links"), swap, open the copied link: "This link is not working" |
+| "Network is poor" (nothing changed) | fill the boxes, switch on flight mode (or DevTools, Network, Offline), save. Switch it off and save again: it saves |
+| "Saving…" and a slow network | DevTools, Network, "Slow 4G" or "Slow 3G", save. After 10 seconds it says it is taking too long and keeps your details |
+| "This pass changed" | open the vendor link in two tabs, swap the rider in one, then save in the other (the first one's save is refused) |
+| A locked pass for a new rider | `yarn try:status CONFIRMED --attempts 5`, reload the vendor page (verdict "PIN locked"), swap the rider: the verdict becomes "Expected" and the new rider's page shows all 5 tries |
+| No rider controls | `yarn try:status DELIVERED` or `CANCELLED`, reload |
+
+`yarn try:status` changes the **newest** card in your local database, so make the pass you want to look at last.
 | Large text | raise the browser or phone text size to 200% |
 | Light and dark | switch the phone's theme |
 
@@ -244,6 +263,16 @@ Success is shown only when the server answers 200 with a delivered rider card. A
 - **"Send again":** "Send to customer", "Send to rider" and "Show or copy the links" (including the vendor's own private link). There is no "Save my link", since the vendor is already on it.
 
 A delivered or cancelled pass shows only the verdict, barrier and customer contact. The time appears once in the header: in the reason line when it is over, under it otherwise. The page asks for the pass again when the tab returns, with the same "may be out of date" bar and "Check again" as the rider's. `/v/` without a `#` is still the "link not working" screen until the logbook (slice 5).
+
+**`/v/#` as built in T4.2.** The rider block of an open pass (it is not shown once the pass is delivered or cancelled):
+
+- **With a rider:** the rider's first name, "your rider", the number, "Call", and "Change rider" (a secondary button). **Without one:** "No rider added yet." and "Add rider".
+- **The form** replaces the block (a tear-line block titled "Change rider" or "Add a rider"). When there is a rider, a warning line comes first: "{Musa} loses access to this pass as soon as you save." Then "Rider's name" and "Rider's number" (as on `/new`: the number is spaced as it is typed). The boxes start empty, because a swap is a different person, and the name box has focus. The buttons are "Replace {Musa}" and "Keep {Musa}", or "Save rider" and "Cancel" when there is no rider. There is no confirm dialog: `Dialog` is for cancel and delete only, and the warning, the button naming the rider and the way back are the confirmation (DECISIONS 039).
+- **Errors** are shown under the box that is wrong, the first one gets focus, and an error goes away when the person types in that box. Whatever was typed stays after a failed save. A failed save says nothing was changed, in a notice above the button: "Network is poor. The rider was not changed. Your details are still here. Try again." (also for a timeout, rate limiting and a server error). While sending, the button says "Saving…", is disabled and a second tap sends nothing.
+- **"This pass changed."** When the pass changed since it was loaded (another tab or device, the version no longer matches), the new pass is shown, what was typed stays, and the warning now names the rider the pass really has: "This pass changed. Check the rider named above, then save again." If the card already holds exactly the rider that was sent (a reply was lost), it counts as saved.
+- **After a save** a block of its own comes above the rider's contact: a tick, "Saved. Earlier rider links no longer work. Send {Kola} the new one.", and a solid "Send to {Kola}" WhatsApp button with the new link. It comes before "Call" because sending the link is what finishes a swap. Focus moves to that line, since the Save button has gone. It stays until the vendor opens the form again or leaves the page. "Send again" lower down shows the new rider too.
+- **A locked pass** gets all 5 tries back for the new rider: the verdict goes from "PIN locked" to "Expected" (or whatever the status says).
+- **If the link no longer works** (the pass was closed in the meantime) the page asks for the pass again, as on the other screens.
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 

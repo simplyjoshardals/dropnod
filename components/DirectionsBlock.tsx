@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, MapPinIcon } from "@phosphor-icons/react/dist/ssr";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Fold } from "@/components/Fold";
@@ -115,7 +115,7 @@ export function DirectionsBlock({
     setEditing(true);
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
     // An empty box keeps what is saved, so say so instead of seeming to clear it.

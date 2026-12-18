@@ -150,6 +150,48 @@ export async function confirmCard(
   return { result: card.version !== input.version ? "conflict" : "not-allowed", card };
 }
 
+export interface RiderInput {
+  version: number;
+  riderName: string;
+  riderPhone: string;
+}
+
+/**
+ * The vendor adds a rider or swaps the rider. One UPDATE, and it only matches if the card is still the
+ * version the vendor saw and is not finished. `rider_version` goes up, and it is inside the rider's
+ * signed link, so every link given to an earlier rider stops working at once.
+ *
+ * `pin_attempts` goes back to 0: tries belong to the rider who made them, so a new rider on a locked
+ * pass starts with all five (the vendor is the one who chose them). If nothing matched, the card is
+ * read again to say why.
+ */
+export async function swapRider(
+  db: D1Database,
+  id: string,
+  input: RiderInput,
+): Promise<{ result: "swapped" | "conflict" | "not-allowed" | "gone"; card: CardRow | null }> {
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET rider_name = ?1,
+              rider_phone = ?2,
+              rider_version = rider_version + 1,
+              pin_attempts = 0,
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?3 AND version = ?4
+          AND status NOT IN ('DELIVERED', 'CANCELLED')`,
+    )
+    .bind(input.riderName, input.riderPhone, id, input.version)
+    .run();
+
+  const card = await getCardRow(db, id);
+  if (!card) return { result: "gone", card: null };
+  if (update.meta.changes === 1) return { result: "swapped", card };
+  // Nothing matched: a newer version means the vendor's screen is out of date; anything else is a rule.
+  return { result: card.version !== input.version ? "conflict" : "not-allowed", card };
+}
+
 export async function getCardRow(db: D1Database, id: string): Promise<CardRow | null> {
   return db.prepare("SELECT * FROM cards WHERE id = ?1").bind(id).first<CardRow>();
 }

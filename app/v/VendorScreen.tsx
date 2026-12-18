@@ -4,6 +4,7 @@ import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
 import { CardMessage } from "@/components/CardMessage";
 import { StaleBar } from "@/components/StaleBar";
 import { VendorPass, VendorSkeleton } from "@/components/VendorPass";
+import { saveRider } from "@/lib/client/rider";
 import { useCard } from "@/lib/client/useCard";
 import type { VendorCard } from "@/shared/card";
 
@@ -11,7 +12,7 @@ import type { VendorCard } from "@/shared/card";
 const absolute = (path: string) => `${window.location.origin}${path}`;
 
 export function VendorScreen() {
-  const { state, retry, stale, checking, checkAgain } = useCard<VendorCard>("v", { refreshOnReturn: true });
+  const { state, retry, replace, token, stale, checking, checkAgain } = useCard<VendorCard>("v", { refreshOnReturn: true });
 
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-10 pt-6">
@@ -30,6 +31,11 @@ export function VendorScreen() {
               rider: absolute(state.card.links.rider),
               vendor: absolute(state.card.links.vendor),
             }}
+            saveRider={(version, rider) =>
+              token ? saveRider(token, version, rider) : Promise.resolve({ kind: "reload" as const })
+            }
+            onCard={replace}
+            onReload={retry}
           />
         </>
       )}

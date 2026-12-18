@@ -1,7 +1,7 @@
 import { Hono } from "hono";
-import { confirmSchema, deliverSchema } from "../../shared/schemas";
-import { MAX_PIN_TRIES, nextStatus } from "../../shared/status";
-import { confirmCard, getCardRow, hasLead, markDeliveredWithPin, spendPinAttempt } from "../db/cards";
+import { confirmSchema, deliverSchema, riderSchema } from "../../shared/schemas";
+import { isFinal, MAX_PIN_TRIES, nextStatus } from "../../shared/status";
+import { confirmCard, getCardRow, hasLead, markDeliveredWithPin, spendPinAttempt, swapRider } from "../db/cards";
 import { requireRole } from "../lib/auth";
 import { readBody } from "../lib/body";
 import { apiError } from "../lib/errors";
@@ -73,6 +73,32 @@ card.post("/confirm", async (c) => {
   if (outcome.result === "conflict") return c.json({ error: { code: "CONFLICT" }, card: customerCard }, 409);
   if (outcome.result === "not-allowed") return apiError(c, "NOT_ALLOWED");
   return c.json(customerCard);
+});
+
+// PUT /api/card/rider: the vendor adds a rider or swaps the rider. Vendor link only.
+// The answer is the vendor's card, whose `links.rider` is the new rider's link. Every earlier rider link
+// is dead from this moment (the rider version is inside the signed link), so the vendor must send the new one.
+// A stale `version` gets CONFLICT with the fresh vendor card, and nothing is saved.
+card.put("/rider", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, riderSchema);
+  if ("response" in body) return body.response;
+  const input = body.data;
+  const now = nowSeconds();
+
+  // A delivered or cancelled pass can never change (the SQL checks this too, in case of a race).
+  if (isFinal(auth.card.status)) return apiError(c, "NOT_ALLOWED");
+
+  const outcome = await swapRider(c.env.DB, auth.card.id, input);
+  if (outcome.result === "gone" || !outcome.card) return apiError(c, "GONE");
+  if (outcome.result === "not-allowed") return apiError(c, "NOT_ALLOWED");
+
+  const row = outcome.card;
+  const links = await cardLinks(assertSecret(c.env.TOKEN_SECRET), row.id, row.rider_version);
+  const vendorCard = toVendorCard(row, { now, contactOptIn: await hasLead(c.env.DB, row.vendor_phone), links });
+  if (outcome.result === "conflict") return c.json({ error: { code: "CONFLICT" }, card: vendorCard }, 409);
+  return c.json(vendorCard);
 });
 
 /** True when this exact PIN is the one that already closed the pass: a retry, not a new guess. */

@@ -1,4 +1,5 @@
 import { PhoneIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/Button";
 import { LinkButton } from "@/components/LinkButton";
 import { PassBlock } from "@/components/PassBlock";
@@ -15,6 +16,7 @@ export function ContactBlock({
   phone,
   message,
   note,
+  children,
 }: {
   name: string;
   role?: string;
@@ -22,6 +24,8 @@ export function ContactBlock({
   message?: string;
   /** A line under the name, such as when the customer opened their link. */
   note?: string;
+  /** Anything that belongs to this person and comes after Call, such as the vendor's “Change rider” button. */
+  children?: ReactNode;
 }) {
   const number = <p className="select-all whitespace-nowrap text-lead">{formatPhone(phone)}</p>;
   const call = (
@@ -51,6 +55,7 @@ export function ContactBlock({
           </LinkButton>
         )}
       </div>
+      {children}
     </PassBlock>
   );
 }

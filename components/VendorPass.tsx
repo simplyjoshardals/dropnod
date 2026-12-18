@@ -5,9 +5,11 @@ import { Barrier } from "@/components/Barrier";
 import { ContactBlock } from "@/components/ContactBlock";
 import { LinkButton } from "@/components/LinkButton";
 import { PassBlock } from "@/components/PassBlock";
+import { RiderBlock } from "@/components/RiderBlock";
 import { type ShareLinks, ShareButtons } from "@/components/ShareButtons";
 import { type Verdict, VerdictHeader } from "@/components/VerdictHeader";
 import { directionsUrl } from "@/lib/client/maps";
+import type { RiderDetails, RiderOutcome } from "@/lib/client/rider";
 import { firstName } from "@/lib/client/share";
 import { restingBarrier } from "@/shared/barrier";
 import type { VendorCard } from "@/shared/card";
@@ -57,11 +59,23 @@ export function vendorVerdict(card: VendorCard): Verdict {
 }
 
 /**
- * The vendor's view of one pass. For now it only shows the pass and sends its links again; the actions
- * (change the rider, answer a new time, cancel, close without a PIN) come in later tasks.
- * `links` are full addresses, ready to send.
+ * The vendor's view of one pass: it shows the pass, adds or swaps the rider, and sends the links again. The other
+ * actions (answer a new time, cancel, close without a PIN) come in later tasks. `links` are full addresses, ready
+ * to send. `saveRider` makes the call; `onCard` puts a newer card on screen; `onReload` loads the real state again.
  */
-export function VendorPass({ card, links }: { card: VendorCard; links: ShareLinks }) {
+export function VendorPass({
+  card,
+  links,
+  saveRider,
+  onCard,
+  onReload,
+}: {
+  card: VendorCard;
+  links: ShareLinks;
+  saveRider: (version: number, rider: RiderDetails) => Promise<RiderOutcome>;
+  onCard: (card: VendorCard) => void;
+  onReload: () => void;
+}) {
   const verdict = vendorVerdict(card);
   const buyer = firstName(card.buyerName);
   const open = card.status !== "DELIVERED" && card.status !== "CANCELLED";
@@ -109,14 +123,9 @@ export function VendorPass({ card, links }: { card: VendorCard; links: ShareLink
         </PassBlock>
       )}
 
-      {open &&
-        (card.rider ? (
-          <ContactBlock name={firstName(card.rider.name)} role="your rider" phone={card.rider.phone} />
-        ) : (
-          <PassBlock>
-            <p className="text-lead">No rider added yet.</p>
-          </PassBlock>
-        ))}
+      {open && (
+        <RiderBlock card={card} links={links} save={(rider) => saveRider(card.version, rider)} onCard={onCard} onReload={onReload} />
+      )}
 
       {open && (
         <PassBlock title="Where the rider stops">

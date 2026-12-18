@@ -16,7 +16,8 @@ const card = (over: Partial<VendorCard> = {}): VendorCard =>
     landmark: null, gateCode: null, instruction: null, lat: null, lng: null, reschedule: null, pinLocked: false,
     delivered: null, contactOptIn: false, links: { vendor: "/v/#mine", customer: "/c/#cust", rider: "/r/#ride" }, ...over,
   }) as VendorCard;
-const show = (over: Partial<VendorCard> = {}) => render(<VendorPass card={card(over)} links={links} />);
+const show = (over: Partial<VendorCard> = {}) =>
+  render(<VendorPass card={card(over)} links={links} saveRider={async () => ({ kind: "reload" })} onCard={() => {}} onReload={() => {}} />);
 const word = (over: Partial<VendorCard>) => {
   const v = vendorVerdict(card(over));
   return `${v.word}/${v.tone}`;
@@ -147,5 +148,31 @@ describe("VendorPass", () => {
     show({ rider: null });
     const rider = screen.getByRole("link", { name: "Send to rider" }).getAttribute("href") ?? "";
     expect(rider.startsWith("https://wa.me/?text=")).toBe(true);
+  });
+
+  it("offers to add a rider when there is none, and to change the rider when there is one", () => {
+    show({ rider: null });
+    expect(screen.getByRole("button", { name: "Add rider" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change rider" })).toBeNull();
+    cleanup();
+    show();
+    expect(screen.getByRole("button", { name: "Change rider" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add rider" })).toBeNull();
+  });
+
+  it("does not let the rider change once the pass is delivered or cancelled", () => {
+    for (const status of ["DELIVERED", "CANCELLED"] as const) {
+      show({ status, delivered: status === "DELIVERED" ? { at: START, via: "PIN", reason: null } : null });
+      expect(screen.queryByRole("button", { name: /rider/i }), status).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("lets the rider be changed on a locked pass, and on one waiting for a new time", () => {
+    for (const over of [{ pinLocked: true }, { status: "RESCHEDULE_REQUESTED" }, { status: "AWAITING_BUYER" }] as Partial<VendorCard>[]) {
+      show(over);
+      expect(screen.getByRole("button", { name: "Change rider" }), JSON.stringify(over)).toBeTruthy();
+      cleanup();
+    }
   });
 });

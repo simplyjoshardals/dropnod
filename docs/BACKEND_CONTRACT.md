@@ -75,9 +75,17 @@ A successful answer is the customer's card (the same fields as `GET`), so the sc
 
 A successful answer is the rider's card (status `DELIVERED`, no PIN). Rate limiting by IP arrives in T7.2; the five-try lock is the exact limit.
 
+**Adding or swapping the rider (`PUT /api/card/rider`).** Vendor token only (customer or rider get `FORBIDDEN`; a wrong or missing link gets `GONE`). The body is `{ version, riderName, riderPhone }`, and **both** are required: this endpoint replaces the rider, it never clears it (a pass with no rider gets its first one the same way). The name is trimmed and the number is written as 234XXXXXXXXXX. Fields not listed here (`status`, the PIN, `riderVersion`) are ignored. In order:
+
+1. A delivered or cancelled pass gives `NOT_ALLOWED` (409) and changes nothing.
+2. One `UPDATE` does the work, and it only matches if the `version` is still the one the vendor saw and the pass is not finished (the statement is in DATA_MODEL §3). It sets the new name and number, adds one to `rider_version`, sets `pin_attempts` back to 0 and adds one to `version`.
+3. If nothing matched, the card is read again. A different `version` gives `CONFLICT` (409) with the fresh vendor card in `card`, and nothing is saved. Sending the same request twice gives `CONFLICT` the second time, and that card already holds the rider, so the screen counts it as saved.
+
+A successful answer is the vendor's card (the same fields as `GET`). Its `links.rider` is the **new** rider's link. Every earlier rider link, including one shared before any rider was added, stops working at once (`GONE`), so the vendor has to send the new one. The vendor and customer links do not change. The PIN tries start again at 5, so a pass locked on the old rider is not locked for the new one. The status, the window, the directions and the PIN do not change. The same person entered again is a swap too: it gives a new link and kills the old one.
+
 **Retries from the form:** the browser makes `requestId` once and reuses it only while the details are unchanged. If the vendor edits anything after a failed send, a new `requestId` is made, because the server answers a repeated id with the original card and would silently drop the edit. The browser gives up after 10 seconds (`TIMEOUT`) and treats a failed fetch as `OFFLINE`.
 
-**Validation:** every body above has a Zod schema in `shared/schemas.ts`, used by both the Worker and the forms. An empty optional text box counts as not sent. Rider name and number come together or not at all. `lat` and `lng` come together. `INVALID_INPUT` carries `fields` from `fieldErrors()`, one plain-words message per field. Phone fields accept any common way of typing a Nigerian mobile number and arrive normalised.
+**Validation:** every body above has a Zod schema in `shared/schemas.ts`, used by both the Worker and the forms. An empty optional text box counts as not sent. Rider name and number come together or not at all (when a pass is created; `PUT /api/card/rider` needs both). `lat` and `lng` come together. `INVALID_INPUT` carries `fields` from `fieldErrors()`, one plain-words message per field. Phone fields accept any common way of typing a Nigerian mobile number and arrive normalised.
 
 ## 3. Response shapes
 

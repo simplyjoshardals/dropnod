@@ -146,7 +146,7 @@ Many actions, familiar work.
   - Build: `/v/#` status, opened or not, details, share again
   - Done when: All five statuses render from seed data
   - Depends on: T2.1
-- [ ] **T4.2 Rider add and swap** (2h) · RISKY
+- [x] **T4.2 Rider add and swap** (2h) · RISKY
   - Build: Endpoint and form
   - Done when: Old rider link stops working
   - Depends on: T4.1

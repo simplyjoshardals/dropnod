@@ -43,7 +43,7 @@ The part after `#` is never sent to the server when the page loads. So tokens st
 **Token:** `cardId.role.signature`, signed with HMAC-SHA256 using the server secret `TOKEN_SECRET`. The role part is `v`, `c`, or `r` plus the rider version (`r2`), and it is inside the signed text. So the signature is checked first, with no database read, and forged tokens never cost D1 reads. Only then is the card loaded and the rider version compared. Code: `worker/lib/tokens.ts`.
 
 - No tokens are stored, and the vendor page can always rebuild the buyer and rider links.
-- Swapping the rider bumps `riderVersion`, which kills the old link. The vendor and customer links are not affected.
+- Swapping the rider bumps `riderVersion`, which kills the old link, and gives the new rider all five PIN tries. The vendor and customer links are not affected.
 - There is no key rotation in v1: if `TOKEN_SECRET` leaks, every link must be reissued. The `v1|` prefix in the signed text leaves room to add one.
 - If `TOKEN_SECRET` is missing or shorter than 32 characters the Worker answers 503. It never accepts or signs anything.
 - Deleting the card kills all three.
@@ -143,7 +143,7 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
-components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass, PinEntry, VendorPass, VerdictHeader, StaleBar, ShareButtons ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
+components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass, PinEntry, VendorPass, RiderBlock, VerdictHeader, StaleBar, ShareButtons ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 app/new/              # /new: page.tsx (server) and NewPass.tsx (the form, client)
 app/r/                # /r/#: page.tsx (server) and RiderScreen.tsx (client)
 app/v/                # /v/#: page.tsx (server) and VendorScreen.tsx (client)

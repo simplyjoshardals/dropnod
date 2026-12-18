@@ -482,7 +482,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **How it is checked.** Tests run the real SQL, including 20 guesses at once, and the two updates are tested on their own. Ten deliberate breakages (no cap in the SQL, no cap in the route, no status check, no rider check, no expiry check, comparing before spending, a response that leaks the PIN, and more) each made a test fail. Twenty parallel requests to a local Worker and database also checked exactly five.
 
-**Consequences.** A locked pass can only be closed by the vendor (T4.x). The PIN proves the rider was given the code, not that the right parcel was handed over (REQUIREMENTS).
+**Consequences.** A locked pass can only be closed by the vendor (T4.x), or reopened for a new rider by swapping the rider (039). The PIN proves the rider was given the code, not that the right parcel was handed over (REQUIREMENTS).
 
 **Reconsider if** riders are locked out by honest typing mistakes (a limit of five is tight), or the real database lets more than five through.
 
@@ -500,7 +500,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **Order depends on the verdict.** On GO the PIN comes before the customer's contact; when the verdict says to call first, the contact comes first.
 - **Locked says "Ask {vendor} to confirm the delivery",** with no number: the rider response carries no vendor phone on purpose (DATA_MODEL). The rider already works for the vendor and reaches them outside the app.
 
-**Consequences.** A locked pass can only be closed by the vendor (T4). A rider who opens the link on a pass that is still awaiting sees no PIN block, so they must ask the customer to tap yes first (036).
+**Consequences.** A locked pass can only be closed by the vendor (T4), or reopened for a new rider by swapping the rider (039). A rider who opens the link on a pass that is still awaiting sees no PIN block, so they must ask the customer to tap yes first (036).
 
 **Reconsider if** riders cannot find the PIN block, or honest typing mistakes lock passes.
 
@@ -522,6 +522,24 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Reconsider if** vendors cannot find the number to call or the opened time, or the page is too long on a phone.
 
+### 039. Adding and swapping the rider: replace only, a new link, fresh PIN tries
+**Status:** Accepted (T4.2). **Where:** `PUT /api/card/rider` (`worker/routes/card.ts`, `swapRider` in `worker/db/cards.ts`), `lib/client/rider.ts`, `components/RiderBlock.tsx`, BACKEND_CONTRACT, DATA_MODEL §3, DESIGN.md.
+
+**Context.** The vendor must be able to put a rider on a pass, or change the rider, at any time before the delivery is closed. The old rider must lose access at once.
+
+**Decision.**
+- **Replace only.** The endpoint needs a name and a number and never clears the rider. Taking a rider off with no replacement is not built: the vendor can swap, and a pass with no rider is the state a pass starts in.
+- **Adding and swapping are the same call,** and both bump `rider_version`. So the first rider on a pass also kills the rider link made when the pass was created, if the vendor had already shared it. The screen must tell the vendor to send the new link.
+- **The new link comes back in the answer,** inside the vendor card, so the screen can offer "Send to {rider}" with no second request. After a save that offer is a block of its own above the rider's contact, before "Call": a swap is not finished until the new rider has the link (on the first screenshots it sat under "Call" and was easy to miss).
+- **A swap resets `pin_attempts` to 0.** The tries belong to the rider who made them. Without a reset a new rider on a locked pass is locked at once and the verdict names a rider who never tried (DESIGN.md, "{rider} used all 5 tries"). The vendor chose this rider, and will be able to close a pass without the PIN (T4.5), so the reset gives away little.
+- **The same person entered again is still a swap.** It is a way to replace a link that leaked.
+- **No confirm dialog.** `Dialog` is for cancel and delete only (DESIGN.md). When a rider is already on the pass, the form itself warns that they lose access when the vendor saves (a "warning line", a new pattern in DESIGN.md), the button names them ("Replace Musa"), and "Keep Musa" goes back. Adding the first rider carries no warning. The boxes start empty: a swap is a different person.
+- **A lost reply is not an error.** A retry with the old `version` gets `CONFLICT`, and when that card already holds the rider that was sent, the client treats it as saved (as with the customer's directions).
+
+**Consequences.** A locked pass can be reopened for a new rider by swapping (this amends the "only the vendor can close it" lines in 036 and 037).
+
+**Reconsider if** vendors swap riders by mistake and need an undo, or a way to take a rider off is asked for.
+
 ---
 
 ## Changes of mind
@@ -540,6 +558,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 | New-time request | shown only with a requested time | also with a note alone | A note-only request showed nothing |
 | Who can deliver with a PIN | awaiting and confirmed passes | confirmed passes only | The customer sees the PIN only after saying yes, so on an awaiting pass it could only be guessed (036) |
 | Customer pass order | When, From, Rider, PIN | PIN under the barrier, time in the header | The PIN was far down and facts repeated |
+| PIN tries after a rider swap | kept (DATA_MODEL §3 did not reset them) | back to 0 | A new rider on a locked pass was locked at once, under the old rider's name (039) |
 
 ## Open items
 
