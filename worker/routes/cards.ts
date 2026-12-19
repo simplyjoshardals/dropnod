@@ -1,17 +1,12 @@
 import { Hono } from "hono";
 import { createCardSchema } from "../../shared/schemas";
-import { checkWindowStart } from "../../shared/windows";
+import { checkWindowStart, WINDOW_MESSAGES } from "../../shared/windows";
 import { createCard, hasLead } from "../db/cards";
 import { readBody } from "../lib/body";
 import { apiError } from "../lib/errors";
 import { cardLinks } from "../lib/links";
 import { toVendorCard } from "../lib/serialize";
 import { assertSecret } from "../lib/tokens";
-
-const WINDOW_MESSAGE = {
-  ENDED: "That time has already passed. Pick a later time.",
-  TOO_FAR: "Pick a day within the next 14 days.",
-} as const;
 
 export const cards = new Hono<{ Bindings: Env }>();
 
@@ -25,7 +20,7 @@ cards.post("/", async (c) => {
 
   const now = Math.floor(Date.now() / 1000);
   const problem = checkWindowStart(input.windowStart, now);
-  if (problem) return apiError(c, "INVALID_INPUT", { fields: { windowStart: WINDOW_MESSAGE[problem] } });
+  if (problem) return apiError(c, "INVALID_INPUT", { fields: { windowStart: WINDOW_MESSAGES[problem] } });
 
   const { card, created } = await createCard(c.env.DB, input, now);
   const links = await cardLinks(secret, card.id, card.rider_version);

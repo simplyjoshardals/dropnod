@@ -5,11 +5,12 @@ import { CardMessage } from "@/components/CardMessage";
 import { CustomerPass, PassSkeleton } from "@/components/CustomerPass";
 import { confirmCard } from "@/lib/client/confirm";
 import { saveDirections } from "@/lib/client/details";
+import { requestNewTime } from "@/lib/client/reschedule";
 import { useCard } from "@/lib/client/useCard";
 import type { CustomerCard } from "@/shared/card";
 
 export function CustomerScreen() {
-  const { state, retry, replace, token } = useCard<CustomerCard>("c", { markSeen: true });
+  const { state, retry, replace, token } = useCard<CustomerCard>("c", { markSeen: true, refreshOnReturn: true });
 
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-10 pt-6">
@@ -24,6 +25,9 @@ export function CustomerScreen() {
           confirm={(version) => (token ? confirmCard(token, version) : Promise.resolve({ kind: "reload" as const }))}
           saveDetails={(version, directions) =>
             token ? saveDirections(token, version, directions) : Promise.resolve({ kind: "reload" as const })
+          }
+          requestTime={(version, details) =>
+            token ? requestNewTime(token, version, details) : Promise.resolve({ kind: "reload" as const })
           }
           onCard={replace}
           onReload={retry}

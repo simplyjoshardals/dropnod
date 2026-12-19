@@ -52,7 +52,7 @@ The part after `#` is never sent to the server when the page loads. So tokens st
 
 ### A. Vendor creates a card
 1. **Browser:** vendor fills the form; the page validates it and generates a request ID.
-2. **Server:** Worker rate-limits (T7.2), validates again with the same Zod schema, and inserts the card and delivery PIN (`INSERT ... ON CONFLICT(request_id) DO NOTHING`). A repeated request ID returns the original card and links, so retries on bad data don't duplicate it, even when two arrive at once. Then it saves the opt-in and the daily count, and returns the vendor card with three link paths.
+2. **Server:** Worker rate-limits (T7.2), validates again with the same Zod schema, and inserts the card and delivery PIN (`INSERT ... ON CONFLICT(request_id) DO NOTHING`). A repeated request ID returns the original card and links, so retries on bad data don't duplicate it, even when two arrive at once. Then it saves the opt-in and the `card_created` count (the other counts are written when a pass is first opened, answered and delivered), and returns the vendor card with three link paths.
 3. **Server:** returns the three links.
 4. **Browser:** saves the vendor link in `localStorage`; shows "Send to buyer", "Send to rider" and "Save my link".
 5. **Third party:** WhatsApp opens with a prefilled message.
@@ -143,7 +143,7 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
-components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass, PinEntry, VendorPass, RiderBlock, VerdictHeader, StaleBar, ShareButtons ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
+components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass, PinEntry, VendorPass, RiderBlock, RescheduleBlock, WhenPicker, VerdictHeader, StaleBar, ShareButtons ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 app/new/              # /new: page.tsx (server) and NewPass.tsx (the form, client)
 app/r/                # /r/#: page.tsx (server) and RiderScreen.tsx (client)
 app/v/                # /v/#: page.tsx (server) and VendorScreen.tsx (client)
@@ -155,8 +155,9 @@ worker/
   wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
   routes/             # one file per role
   routes/cards.ts     # POST /api/cards (no token)
-  routes/card.ts      # GET /api/card, POST /api/card/seen, POST /api/card/confirm, POST /api/card/deliver (token routes; more actions join it in later tasks)
-  db/cards.ts         # the SQL for cards, leads and counts (createCard, confirmCard, hasLead)
+  routes/card.ts      # GET /api/card, POST /api/card/seen, POST /api/card/confirm, POST /api/card/deliver, POST /api/card/reschedule (token routes; more actions join it in later tasks)
+  db/cards.ts         # the SQL for cards, leads and counts (createCard, confirmCard, requestReschedule, hasLead)
+  db/counts.ts        # daily_counts writes (countStatement, bumpCount: best effort)
   lib/                # tokens, auth (header to card and role), body (read and check a JSON body, 4 KB limit), links, pin, errors, serialize (vendor, customer, rider: each written out field by field), types; rate limit later
   db/                 # queries
 functions/api/        # forwards /api/* to the Worker (own tsconfig.json, so editors find the Cloudflare types)

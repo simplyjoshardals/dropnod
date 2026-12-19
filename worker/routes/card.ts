@@ -1,7 +1,9 @@
 import { Hono } from "hono";
-import { confirmSchema, deliverSchema, riderSchema } from "../../shared/schemas";
+import { confirmSchema, deliverSchema, rescheduleSchema, riderSchema } from "../../shared/schemas";
 import { isFinal, MAX_PIN_TRIES, nextStatus } from "../../shared/status";
-import { confirmCard, getCardRow, hasLead, markDeliveredWithPin, spendPinAttempt, swapRider } from "../db/cards";
+import { checkWindowStart, WINDOW_MESSAGES } from "../../shared/windows";
+import { confirmCard, getCardRow, hasLead, markDeliveredWithPin, requestReschedule, spendPinAttempt, swapRider } from "../db/cards";
+import { bumpCount } from "../db/counts";
 import { requireRole } from "../lib/auth";
 import { readBody } from "../lib/body";
 import { apiError } from "../lib/errors";
@@ -35,9 +37,11 @@ card.post("/seen", async (c) => {
   const auth = await requireRole(c, ["c"]);
   if ("response" in auth) return auth.response;
 
-  await c.env.DB.prepare("UPDATE cards SET buyer_seen_at = unixepoch() WHERE id = ?1 AND buyer_seen_at IS NULL")
+  const marked = await c.env.DB.prepare("UPDATE cards SET buyer_seen_at = unixepoch() WHERE id = ?1 AND buyer_seen_at IS NULL")
     .bind(auth.card.id)
     .run();
+  // Only the open that really set the time counts, so repeats and simultaneous opens count once.
+  if (marked.meta.changes === 1) await bumpCount(c.env.DB, "buyer_opened", nowSeconds());
 
   const fresh = await c.env.DB.prepare("SELECT * FROM cards WHERE id = ?1").bind(auth.card.id).first<CardRow>();
   if (!fresh) throw new Error("card missing after seen"); // deleted a moment ago; the Worker answers 503
@@ -72,6 +76,49 @@ card.post("/confirm", async (c) => {
   if (outcome.result === "conflict" && outcome.card.status === "CONFIRMED" && !sendsDetails) return c.json(customerCard);
   if (outcome.result === "conflict") return c.json({ error: { code: "CONFLICT" }, card: customerCard }, 409);
   if (outcome.result === "not-allowed") return apiError(c, "NOT_ALLOWED");
+  // Only the first answer counts: a yes from an awaiting pass, not directions added to a confirmed one.
+  if (row.status === "AWAITING_BUYER") await bumpCount(c.env.DB, "buyer_responded", now);
+  return c.json(customerCard);
+});
+
+/** True when the card already holds exactly this request: a retry after a lost reply, or two taps at once. */
+const holdsRequest = (row: CardRow, input: { windowStart?: number; note?: string }) =>
+  row.status === "RESCHEDULE_REQUESTED" &&
+  row.reschedule_start === (input.windowStart ?? null) &&
+  row.reschedule_note === (input.note ?? null);
+
+// POST /api/card/reschedule: the customer asks for a new time, a note, or both. Customer link only.
+// Allowed while awaiting or confirmed, also after the time has passed (the new time must be ahead).
+// A stale `version` gets CONFLICT with the fresh card, and nothing is saved.
+card.post("/reschedule", async (c) => {
+  const auth = await requireRole(c, ["c"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, rescheduleSchema);
+  if ("response" in body) return body.response;
+  const input = body.data;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  // The same request again (a retry, a second tab) changes nothing and is not an error.
+  if (holdsRequest(row, input)) return c.json(toCustomerCard(row, { now }));
+  if (nextStatus(row.status, "requestReschedule") === null) return apiError(c, "NOT_ALLOWED");
+
+  if (input.windowStart !== undefined) {
+    const problem = checkWindowStart(input.windowStart, now);
+    if (problem) return apiError(c, "INVALID_INPUT", { fields: { windowStart: WINDOW_MESSAGES[problem] } });
+    if (input.windowStart === row.window_start) {
+      return apiError(c, "INVALID_INPUT", { fields: { windowStart: WINDOW_MESSAGES.SAME } });
+    }
+  }
+
+  const outcome = await requestReschedule(c.env.DB, row.id, input);
+  if (outcome.result === "gone" || !outcome.card) return apiError(c, "GONE");
+  const customerCard = toCustomerCard(outcome.card, { now });
+  // Two identical taps at once: the other one won, and the card already says what this request wanted.
+  if (outcome.result === "conflict" && holdsRequest(outcome.card, input)) return c.json(customerCard);
+  if (outcome.result === "conflict") return c.json({ error: { code: "CONFLICT" }, card: customerCard }, 409);
+  if (outcome.result === "not-allowed") return apiError(c, "NOT_ALLOWED");
+  if (row.status === "AWAITING_BUYER") await bumpCount(c.env.DB, "buyer_responded", now);
   return c.json(customerCard);
 });
 
@@ -137,6 +184,7 @@ card.post("/deliver", async (c) => {
   }
 
   const delivered = await markDeliveredWithPin(c.env.DB, row.id, row.rider_version);
+  if (delivered) await bumpCount(c.env.DB, "delivered", now); // only the update that really closed it
   const fresh = await getCardRow(c.env.DB, row.id);
   if (!fresh) return apiError(c, "GONE");
   // Nothing changed because another tap, or the vendor, got there first.

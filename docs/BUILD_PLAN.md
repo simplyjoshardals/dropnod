@@ -150,7 +150,7 @@ Many actions, familiar work.
   - Build: Endpoint and form
   - Done when: Old rider link stops working
   - Depends on: T4.1
-- [ ] **T4.3 Customer asks for a new time** (2h)
+- [x] **T4.3 Customer asks for a new time** (2h)
   - Build: Endpoint and form, and the "I need a new time" button on `/c/` beside Yes
   - Done when: Rider sees DO NOT LEAVE
   - Depends on: T2.3

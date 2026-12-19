@@ -142,7 +142,7 @@ describe("CustomerPass and directions", () => {
   const show = (over: Partial<CustomerCard>) =>
     render(
       <CustomerPass card={card(over)} confirm={async () => ({ kind: "reload" })} saveDetails={async () => ({ kind: "reload" })}
-        onCard={() => {}} onReload={() => {}} />,
+        requestTime={async () => ({ kind: "reload" })} onCard={() => {}} onReload={() => {}} />,
     );
   const asked = () => screen.queryByRole("heading", { name: "Where should the rider stop?" });
 

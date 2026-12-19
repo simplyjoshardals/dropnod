@@ -19,3 +19,10 @@ export function checkWindowStart(windowStart: number, now: number): "ENDED" | "T
   if (windowStart > now + MAX_DAYS_AHEAD) return "TOO_FAR";
   return null;
 }
+
+/** Plain-words reasons a window start is refused. One copy, used by the forms and the Worker. */
+export const WINDOW_MESSAGES = {
+  ENDED: "That time has already passed. Pick a later time.",
+  TOO_FAR: "Pick a day within the next 14 days.",
+  SAME: "That is the time already set. Pick a different time.",
+} as const;

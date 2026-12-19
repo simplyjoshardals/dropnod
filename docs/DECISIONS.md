@@ -359,7 +359,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **Window passed** uses the server's time.
 - **Loading skeleton** is built from measurements of a real awaiting pass (heading of three lines; the blocks changed in 033), in `rem`, so the blocks sit where the real ones will and the page does not jump. A pass with a longer heading, no rider or a PIN block still ends at a different height, below the first screen.
 - **The barrier sits inside the card's side margins** on the pass and the not-found page (removed from the create page in 033), with the same 16px gap under it, so it never touches the border.
-- The Yes button arrived in T2.3 (032). The location details and GPS arrived in T2.4 (034); the new-time button arrives in T4.3.
+- The Yes button arrived in T2.3 (032). The location details and GPS arrived in T2.4 (034); the new-time button arrived in T4.3 (040).
 
 ---
 
@@ -539,6 +539,25 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **Consequences.** A locked pass can be reopened for a new rider by swapping (this amends the "only the vendor can close it" lines in 036 and 037).
 
 **Reconsider if** vendors swap riders by mistake and need an undo, or a way to take a rider off is asked for.
+
+### 040. Asking for a new time: a request and not a change, and a repeat is not an error
+**Status:** Accepted (T4.3). **Where:** `POST /api/card/reschedule` (`worker/routes/card.ts`, `requestReschedule` in `worker/db/cards.ts`, `worker/lib/windowMessage.ts`), `lib/client/reschedule.ts`, `components/RescheduleBlock.tsx`, `components/WhenPicker.tsx`, BACKEND_CONTRACT, DATA_MODEL §3, DESIGN.md.
+
+**Context.** A customer who cannot take the delivery at the set time must be able to say so, the rider must stop at once, and the vendor decides what happens next (approve, decline or set another window, T4.4).
+
+**Decision.**
+- **A request, not a change.** The status becomes `RESCHEDULE_REQUESTED` and the ask is stored in `reschedule_start` and `reschedule_note`. The pass's own window and expiry do not move. Only the vendor's answer (T4.4) changes the window and clears these two fields.
+- **A time, a note, or both,** at least one. Both fields are written as sent, so a new request never keeps part of an earlier one.
+- **The time asked for is checked like a new pass:** not over, within 14 days, with the same messages (now in one place, `windowMessage.ts`). The pass's own window is not checked: a customer whose time has passed can still ask. The screen only offers the button before the time passes. After that it says to ask the vendor, with WhatsApp.
+- **Allowed from awaiting and confirmed,** as the status table says. A confirmed customer who cannot make it can stop the delivery, even with the rider on the way: that is the purpose (the rider sees DO NOT LEAVE, and a PIN delivery is refused).
+- **A pending request cannot be changed.** From `RESCHEDULE_REQUESTED` a different request gets `NOT_ALLOWED`. The customer can reach the vendor on WhatsApp. This is not in the contract and was chosen to keep the status table as it is.
+- **The same request again is success.** A retry after a lost reply or a second tap gets the pass as it is, and the version does not change again (as `confirm` does). The server decides this, so any client gets it. A different request from an out-of-date screen gets `CONFLICT` with the fresh card, or `NOT_ALLOWED` when it arrives after the first one was saved. The screen reloads in both cases.
+- **The button and the form.** "I need a new time" is a secondary button under "Yes" while awaiting, and in its own block under the directions once confirmed (the PIN and the rider's stop come first). It is not offered after a request, once the time has passed, or when the pass is finished. The form asks for a day and a window as `/new` does (`WhenPicker`, which copies that logic: `NewPass` was not changed, and could use it later), with nothing chosen at first. The way out is "Go back", not "Cancel", which could be read as cancelling the delivery. The message box is "Message for {vendor}", not "Note": a confirmed pass already shows "Note for the rider" on the same screen, and two "Note" boxes were confusing.
+- **What each role sees:** the customer's card and the vendor's card hold the time and the note. The rider's card holds the status only. The customer's screen already hides the PIN while a new time is requested.
+
+**Consequences.** One tap from a customer stops a delivery, and only the vendor can restart it. Asking for the same time as the pass already has is allowed and is not special-cased.
+
+**Reconsider if** customers need to change a request they have already sent, or vendors get requests for times that cannot work (for example outside the hours they deliver).
 
 ---
 

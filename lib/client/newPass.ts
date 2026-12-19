@@ -1,6 +1,6 @@
 // The logic behind /new, kept out of the component so it can be tested.
 import { createCardSchema, fieldErrors } from "@/shared/schemas";
-import { checkWindowStart } from "@/shared/windows";
+import { checkWindowStart, WINDOW_MESSAGES } from "@/shared/windows";
 import type { ApiResult } from "./api";
 
 export interface FormInput {
@@ -20,11 +20,6 @@ export type Payload = Omit<ReturnType<typeof createCardSchema.parse>, "requestId
 export type FormErrors = Record<string, string>;
 
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
-
-const WINDOW_MESSAGE = {
-  ENDED: "That time has already passed. Pick a later time.",
-  TOO_FAR: "Pick a day within the next 14 days.",
-} as const;
 
 const REQUIRED: Record<string, string> = {
   vendorName: "Enter your business name.",
@@ -66,7 +61,7 @@ export function checkForm(
     errors.windowStart = "Pick a time.";
   } else {
     const problem = checkWindowStart(input.windowStart, now);
-    if (problem) errors.windowStart = WINDOW_MESSAGE[problem];
+    if (problem) errors.windowStart = WINDOW_MESSAGES[problem];
   }
   if (errors.windowStart?.includes("Invalid input") || errors.windowStart === "Required") errors.windowStart = "Pick a time.";
 

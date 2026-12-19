@@ -3,6 +3,7 @@ import { expiresAt, windowEnd } from "../../shared/windows";
 import { randomPin } from "../lib/pin";
 import { newCardId } from "../lib/tokens";
 import type { CardRow } from "../lib/types";
+import { countStatement } from "./counts";
 
 /** Bump when the wording of the "may we contact you" tick-box changes. */
 export const CONSENT_VERSION = "v1";
@@ -18,11 +19,6 @@ export interface NewCard {
   riderName?: string;
   riderPhone?: string;
   contactOptIn: boolean;
-}
-
-/** Lagos is UTC+1 all year, so a "day" for the counts is the Lagos calendar date. */
-function lagosDay(now: number): string {
-  return new Date((now + 3600) * 1000).toISOString().slice(0, 10);
 }
 
 /**
@@ -65,14 +61,7 @@ export async function createCard(db: D1Database, input: NewCard, now: number): P
   if (created) {
     // Extras: a failure here must not lose the card, so it is logged (message only) and skipped.
     try {
-      const extras = [
-        db
-          .prepare(
-            `INSERT INTO daily_counts (day, metric, count) VALUES (?1, 'card_created', 1)
-             ON CONFLICT(day, metric) DO UPDATE SET count = count + 1`,
-          )
-          .bind(lagosDay(now)),
-      ];
+      const extras = [countStatement(db, "card_created", now)];
       if (input.contactOptIn) {
         extras.push(
           db
@@ -146,6 +135,44 @@ export async function confirmCard(
   const card = await db.prepare("SELECT * FROM cards WHERE id = ?1").bind(id).first<CardRow>();
   if (!card) return { result: "gone", card: null };
   if (update.meta.changes === 1) return { result: "confirmed", card };
+  // Nothing matched: a newer version means the customer's screen is out of date; anything else is a rule.
+  return { result: card.version !== input.version ? "conflict" : "not-allowed", card };
+}
+
+export interface RescheduleInput {
+  version: number;
+  windowStart?: number;
+  note?: string;
+}
+
+/**
+ * The customer asks for a new time. One UPDATE, and it only matches if the card is still the version the
+ * customer saw and is still awaiting or confirmed. It writes both request fields, so a field that was not
+ * sent is NULL, never an older request's value. The window, the PIN, the PIN tries and the directions are
+ * not touched. If nothing matched, the card is read again to say why.
+ */
+export async function requestReschedule(
+  db: D1Database,
+  id: string,
+  input: RescheduleInput,
+): Promise<{ result: "requested" | "conflict" | "not-allowed" | "gone"; card: CardRow | null }> {
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'RESCHEDULE_REQUESTED',
+              reschedule_start = ?1,
+              reschedule_note = ?2,
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?3 AND version = ?4
+          AND status IN ('AWAITING_BUYER', 'CONFIRMED')`,
+    )
+    .bind(input.windowStart ?? null, input.note ?? null, id, input.version)
+    .run();
+
+  const card = await getCardRow(db, id);
+  if (!card) return { result: "gone", card: null };
+  if (update.meta.changes === 1) return { result: "requested", card };
   // Nothing matched: a newer version means the customer's screen is out of date; anything else is a rule.
   return { result: card.version !== input.version ? "conflict" : "not-allowed", card };
 }

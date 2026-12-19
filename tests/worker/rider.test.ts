@@ -22,6 +22,11 @@ interface ErrorBody {
 }
 const body = <T>(res: Response) => res.json() as Promise<T>;
 const tokenOf = (link: string) => link.split("#")[1];
+/** The same token with its signature changed. The FIRST character is flipped: the last one carries unused bits, so flipping it can leave the signature as it was. */
+const forged = (token: string) => {
+  const [id, role, sig] = token.split(".");
+  return `${id}.${role}.${sig[0] === "A" ? "B" : "A"}${sig.slice(1)}`;
+};
 const row = () => ctx.sqlite.prepare("SELECT * FROM cards").get() as unknown as CardRow;
 /** A card row without the columns a swap is meant to change. */
 const CHANGED = ["rider_name", "rider_phone", "rider_version", "pin_attempts", "version", "updated_at"];
@@ -200,7 +205,7 @@ describe("PUT /api/card/rider: who may call it", () => {
     const vendor = tokenOf(links.vendor);
     const [id, , sig] = vendor.split(".");
     const before = row();
-    for (const token of [undefined, "nonsense", vendor.slice(0, -1) + (vendor.endsWith("A") ? "B" : "A"), `${id}.c.${sig}`]) {
+    for (const token of [undefined, "nonsense", forged(vendor), `${id}.c.${sig}`]) {
       const res = await swap(token, { version: 1, ...NEW_RIDER });
       expect([403, 404]).toContain(res.status);
       if (res.status === 404) expect((await body<ErrorBody>(res)).error.code).toBe("GONE");

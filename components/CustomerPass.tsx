@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowDownIcon, HouseLineIcon } from "@phosphor-icons/react/dist/ssr";
-import { useState } from "react";
+import { ArrowDownIcon, ClockClockwiseIcon, HouseLineIcon } from "@phosphor-icons/react/dist/ssr";
+import { useEffect, useRef, useState } from "react";
 import { Barrier } from "@/components/Barrier";
 import { Button } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -9,8 +9,10 @@ import { ContactBlock } from "@/components/ContactBlock";
 import { DIRECTIONS_ID, DirectionsBlock, hasDirections } from "@/components/DirectionsBlock";
 import { Notice } from "@/components/Notice";
 import { PassBlock } from "@/components/PassBlock";
+import { RescheduleBlock } from "@/components/RescheduleBlock";
 import { CONFIRM_MESSAGES, type ConfirmOutcome } from "@/lib/client/confirm";
 import type { Directions, SaveOutcome } from "@/lib/client/details";
+import type { RescheduleDetails, RescheduleOutcome } from "@/lib/client/reschedule";
 import { firstName, vendorLateMessage, vendorReplyMessage } from "@/lib/client/share";
 import type { CustomerCard } from "@/shared/card";
 import { restingBarrier } from "@/shared/barrier";
@@ -19,20 +21,22 @@ import { formatDate, formatDay, formatWindow } from "@/shared/lagos";
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * What the customer sees once their link has loaded, and the one-tap "Yes".
- * `confirm` and `saveDetails` make the calls and say what happened; `onCard` puts a newer card on screen; `onReload`
- * loads the real state again when a yes is no longer possible.
+ * What the customer sees once their link has loaded, the one-tap "Yes", and "I need a new time".
+ * `confirm`, `saveDetails` and `requestTime` make the calls and say what happened; `onCard` puts a newer card on
+ * screen; `onReload` loads the real state again when a yes or a request is no longer possible.
  */
 export function CustomerPass({
   card,
   confirm,
   saveDetails,
+  requestTime,
   onCard,
   onReload,
 }: {
   card: CustomerCard;
   confirm: (version: number) => Promise<ConfirmOutcome>;
   saveDetails: (version: number, directions: Directions) => Promise<SaveOutcome>;
+  requestTime: (version: number, details: RescheduleDetails) => Promise<RescheduleOutcome>;
   onCard: (card: CustomerCard) => void;
   onReload: () => void;
 }) {
@@ -41,6 +45,14 @@ export function CustomerPass({
   // True once a yes from this screen has been saved. It only feeds the screen-reader announcement: the
   // barrier lifts by itself when the status changes (the Barrier animates, or not, with reduced motion).
   const [justConfirmed, setJustConfirmed] = useState(false);
+  // The "I need a new time" form, and whether a request from this screen has just been saved. The second one
+  // moves focus to the new heading and feeds the screen-reader announcement.
+  const [formOpen, setFormOpen] = useState(false);
+  const [justAsked, setJustAsked] = useState(false);
+  const heading1 = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (justAsked) heading1.current?.focus();
+  }, [justAsked]);
 
   async function tapYes() {
     if (sending) return;
@@ -68,6 +80,10 @@ export function CustomerPass({
   const passed = !finished && card.serverNow >= card.windowEnd;
   const asking = card.status === "AWAITING_BUYER" && !passed;
   const confirmed = card.status === "CONFIRMED";
+  // A request can be made while the pass is awaiting or confirmed, and only before its time has passed (after that
+  // the page already says to ask the vendor). The server allows more, but a screen would only mislead.
+  const canAsk = (asking || confirmed) && !passed;
+  const showForm = canAsk && formOpen;
   // A pass still waiting or confirmed after its time says so in the heading, instead of asking or promising.
   const overdue = passed && (confirmed || card.status === "AWAITING_BUYER");
 
@@ -120,7 +136,7 @@ export function CustomerPass({
           <span>Delivery pass</span>
           <span className="font-bold tracking-widest">No. {card.passNo.toUpperCase()}</span>
         </p>
-        <h1 className="mt-3 break-words font-display text-[length:min(2.25rem,15vw)] uppercase leading-[0.95]">{heading}</h1>
+        <h1 ref={heading1} tabIndex={-1} className="mt-3 break-words font-display text-[length:min(2.25rem,15vw)] uppercase leading-[0.95]">{heading}</h1>
         {/* Each half stays whole, so a long date breaks between the day and the time. */}
         {showWhen && (
           <p className="mt-3 font-display text-[length:min(1.875rem,13vw)] uppercase leading-none">
@@ -140,7 +156,11 @@ export function CustomerPass({
         <Barrier state={restingBarrier(card.status)} className="mb-4 mt-2" />
       </div>
       <p role="status" className="sr-only">
-        {justConfirmed ? "Confirmed. Your delivery PIN is shown below." : ""}
+        {justConfirmed
+          ? "Confirmed. Your delivery PIN is shown below."
+          : justAsked
+            ? `Request sent. ${card.vendorName} will answer.`
+            : ""}
       </p>
 
       {overdue && !confirmed && (
@@ -149,11 +169,14 @@ export function CustomerPass({
         </div>
       )}
 
-      {asking && (
+      {asking && !showForm && (
         <PassBlock>
           {message && <Notice>{message}</Notice>}
           <Button icon={<HouseLineIcon aria-hidden="true" weight="bold" size={26} />} onClick={tapYes} disabled={sending} aria-busy={sending}>
             {sending ? "Confirming…" : "Yes, I can receive it"}
+          </Button>
+          <Button variant="secondary" icon={<ClockClockwiseIcon aria-hidden="true" weight="bold" size={26} />} onClick={() => setFormOpen(true)} disabled={sending}>
+            I need a new time
           </Button>
         </PassBlock>
       )}
@@ -171,6 +194,29 @@ export function CustomerPass({
       {/* The server refuses a save once the time is over, so the form goes then too. */}
       {confirmed && !passed && (
         <DirectionsBlock card={card} save={(d) => saveDetails(card.version, d)} onCard={onCard} onReload={onReload} />
+      )}
+
+      {/* Under the directions, not over them: a confirmed customer's next job is the PIN and the rider's stop. */}
+      {confirmed && canAsk && !showForm && (
+        <PassBlock>
+          <Button variant="secondary" icon={<ClockClockwiseIcon aria-hidden="true" weight="bold" size={26} />} onClick={() => setFormOpen(true)}>
+            I need a new time
+          </Button>
+        </PassBlock>
+      )}
+
+      {showForm && (
+        <RescheduleBlock
+          card={card}
+          request={requestTime}
+          onCard={onCard}
+          onAsked={() => {
+            setFormOpen(false);
+            setJustAsked(true);
+          }}
+          onReload={onReload}
+          onClose={() => setFormOpen(false)}
+        />
       )}
 
       {card.status === "RESCHEDULE_REQUESTED" && (

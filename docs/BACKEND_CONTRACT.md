@@ -64,6 +64,26 @@ No response contains a database column name, a token or a link, except the vendo
 
 A successful answer is the customer's card (the same fields as `GET`), so the screen can show it at once. It does not change `buyer_seen_at`, the PIN, the PIN tries or the window.
 
+**Asking for a new time (`POST /api/card/reschedule`).** Customer token only (vendor and rider get `FORBIDDEN`). The body is `{ "version": n, "windowStart"?: seconds, "note"?: string }` and needs a time, a note or both (the shared `rescheduleSchema`). In order:
+
+1. A pass already `RESCHEDULE_REQUESTED` that holds exactly this request answers **200** with the current card, even from a stale page. A second tab or a retry is not an error and does not move `version`.
+2. The status must allow it (`AWAITING_BUYER` or `CONFIRMED`), or `NOT_ALLOWED`. A request already waiting cannot be asked again until the vendor answers.
+3. A `windowStart`, if sent, must be in the future (else `INVALID_INPUT`, `fields.windowStart`: "That time has already passed. Pick a later time."), within 14 days, and not the window already set. The time the pass is set for may already be over: asking for a later one is still allowed. The server does not force slot alignment.
+4. One `UPDATE` sets `status = 'RESCHEDULE_REQUESTED'`, `reschedule_start` and `reschedule_note` (both replaced, so an old request never lingers), and moves `version` on by one. It only matches if `version` is still the one the customer saw and the status is still open.
+5. If nothing matched, the card is read again. A different `version` gives `CONFLICT` (409) with the fresh customer card, unless that card already holds this request (200).
+
+A successful answer is the customer's card. The rider's pass shows DO NOT LEAVE from that moment.
+
+**Daily counts.** The Worker writes anonymous totals to `daily_counts` (by Lagos day), best effort: a failure is logged (message only) and never fails the request.
+
+| Metric | Counted when |
+|---|---|
+| `card_created` | A new card is really made, never on a repeat. |
+| `buyer_opened` | The customer's first open (the `seen` call that sets `buyer_seen_at`). |
+| `buyer_responded` | A pass leaves `AWAITING_BUYER` through a yes or a new-time request. Asking for a new time after confirming is not a second response. |
+| `delivered` | The PIN delivery that really closes the pass (not a repeat of the same PIN). |
+| `growth_click` | Not written yet (T6.3). |
+
 **Delivering (`POST /api/card/deliver`).** Rider token only (customer or vendor get `FORBIDDEN`; a replaced, wrong or missing rider link gets `GONE`). The body is `{ "pin": "0000" }`, exactly four digits, checked before anything else, so a badly typed PIN never spends a try (`INVALID_INPUT`). No `version` is sent. In order:
 
 1. The same PIN again on a pass that it already delivered (a double tap, or a retry after a lost reply) answers **200** with the rider's card, spends nothing and changes nothing. Any other PIN on a delivered pass is `NOT_ALLOWED`.
