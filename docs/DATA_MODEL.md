@@ -103,7 +103,7 @@ CREATE TABLE daily_counts (
 - `delivery_pin` is stored readable because the buyer must see it. It is short-lived.
 - `daily_counts.day` is the Lagos calendar date (`YYYY-MM-DD`, UTC+1 all year). `card_created` goes up only when a new card is really made, never on a repeat. `buyer_opened`, `buyer_responded` and `delivered` are written by the Worker (`worker/db/counts.ts`, best effort, see BACKEND_CONTRACT); `growth_click` waits for T6.3. `vendor_leads.consent_version` is `v1`; change it whenever the opt-in wording changes.
 - `request_id` makes retries safe on bad networks. It must come from `crypto.randomUUID()`, since replaying it returns the vendor link.
-- `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. A new window can be at most 14 days ahead.
+- `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. A new window can be at most 14 days ahead. A window change is refused when the cap would put `expires_at` at or before the new `window_end` (the pass would be deleted before its delivery); this can only happen to a pass made about a week or more earlier (T4.4).
 - Phone numbers on leads are **unverified**. Anyone can type someone else's number, so confirm by message before marketing to it.
 
 ### Status rules
@@ -199,6 +199,25 @@ SET rider_name=?3, rider_phone=?4, rider_version=rider_version+1, pin_attempts=0
     version=version+1, updated_at=unixepoch()
 WHERE id=?1 AND version=?2 AND status NOT IN ('DELIVERED','CANCELLED');
 
+-- Vendor approves the requested time (built in T4.4: worker/db/cards.ts)
+-- ?1 is the saved reschedule_start; the Worker works out ?2 (window_end) and ?3 (expires_at) with shared/windows.ts
+UPDATE cards
+SET status='CONFIRMED', window_start=?1, window_end=?2, expires_at=?3,
+    reschedule_start=NULL, reschedule_note=NULL, version=version+1, updated_at=unixepoch()
+WHERE id=?4 AND version=?5 AND status='RESCHEDULE_REQUESTED' AND reschedule_start=?1;
+
+-- Vendor declines the request (built in T4.4: worker/db/cards.ts): window and expiry stay
+UPDATE cards
+SET status='AWAITING_BUYER', reschedule_start=NULL, reschedule_note=NULL,
+    version=version+1, updated_at=unixepoch()
+WHERE id=?1 AND version=?2 AND status='RESCHEDULE_REQUESTED';
+
+-- Vendor sets another window (built in T4.4: worker/db/cards.ts); also how a request is answered with a different time
+UPDATE cards
+SET status='AWAITING_BUYER', window_start=?1, window_end=?2, expires_at=?3,
+    reschedule_start=NULL, reschedule_note=NULL, version=version+1, updated_at=unixepoch()
+WHERE id=?4 AND version=?5 AND status IN ('AWAITING_BUYER','CONFIRMED','RESCHEDULE_REQUESTED');
+
 -- Rider PIN, step 1: spend an attempt before comparing (built in T3.2: worker/db/cards.ts)
 UPDATE cards SET pin_attempts = pin_attempts + 1
 WHERE id=?1 AND rider_version=?2 AND pin_attempts < 5
@@ -290,7 +309,7 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 
 - [x] Change the card ID in A's token to B's: rejected.
 - [x] Change `.c.` to `.v.` in a buyer token: rejected. *(covered by `tests/worker/card.test.ts` (T2.1 read) and `tokens.test.ts`)*
-- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; `PUT /rider` (T4.2) with customer and rider tokens is rejected; `reschedule` (T4.3) with vendor and rider tokens is rejected; the other actions arrive in T4.x)*
+- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; `PUT /rider` (T4.2) with customer and rider tokens is rejected; `reschedule` (T4.3) with vendor and rider tokens is rejected; `reschedule/approve`, `reschedule/decline` and `PUT /window` (T4.4) with customer and rider tokens are rejected; the other actions arrive in T4.5)*
 - [x] Rider response JSON contains no `delivery_pin` or `vendor_phone`. *(covered (T2.1))*
 - [x] Buyer response contains no buyer or vendor link, and no `buyer_phone`. *(covered (T2.1))*
 - [ ] A card without a buyer phone saves, and the rider page shows no call button.
@@ -298,7 +317,7 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 - [x] Five wrong PINs, then the correct one: still locked. *(covered (T3.2))*
 - [x] Send 20 wrong PINs in parallel: at most 5 are checked. *(covered (T3.2), in the tests and against a local Worker with 20 parallel requests)*
 - [ ] Add `"status":"DELIVERED"` to a buyer request: rejected. *(partly: on `confirm` (T2.3) and `reschedule` (T4.3) the extra fields are ignored and the status stays as it should)*
-- [ ] Save with an old `version`: conflict, nothing overwritten. *(partly: `confirm` (T2.3), `reschedule` (T4.3) and `PUT /rider` (T4.2); the other vendor saves arrive in T4.x)*
+- [ ] Save with an old `version`: conflict, nothing overwritten. *(partly: `confirm` (T2.3), `reschedule` (T4.3), `PUT /rider` (T4.2), and the three T4.4 answers; the other vendor saves arrive in T4.5)*
 - [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen was built in T2.2)*
 - [ ] Open all three pages without acting: status unchanged. *(API side covered (T2.1): a read changes nothing; the pages arrive later)*
 - [ ] Run the cron: expired cards go, others and leads stay.

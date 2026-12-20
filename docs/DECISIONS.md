@@ -1,6 +1,6 @@
 # DECISIONS.md: DropNod
 
-*Architecture decision records for everything built from T0.1 to T4.1 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
+*Architecture decision records for everything built from T0.1 to T4.4 (December 2026). Each record says what was decided, why, what it costs, and when to reconsider. The other docs say what the system is. This one says why it is that way.*
 
 **How to read a record.** *Status* is **Accepted** (built and in use), **Planned** (decided, not built yet) or **Open** (not decided). *Where* points to the code or doc that carries the decision. When a decision changes, add a new record that supersedes the old one and say so in "Changes of mind" at the end. Do not rewrite history.
 
@@ -54,6 +54,10 @@
 | 036 | Delivering with the PIN: spend the try first | Accepted |
 | 037 | The rider PIN entry: never show success on a guess | Accepted |
 | 038 | The vendor's pass: read first, one verdict, share again | Accepted |
+| 039 | Adding and swapping the rider: replace only, a new link, fresh PIN tries | Accepted |
+| 040 | Asking for a new time: a request and not a change, and a repeat is not an error | Accepted |
+| 041 | The vendor's three answers: stale screens first, a window the pass can live to see | Accepted |
+| 042 | The vendor's answer screen: plain words, no dialog, the customer told next, one form | Accepted |
 
 ---
 
@@ -559,6 +563,50 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Reconsider if** customers need to change a request they have already sent, or vendors get requests for times that cannot work (for example outside the hours they deliver).
 
+### 041. The vendor's three answers: stale screens first, a window the pass can live to see
+**Status:** Accepted (T4.4). **Where:** `POST /api/card/reschedule/approve`, `POST /api/card/reschedule/decline`, `PUT /api/card/window` (`worker/routes/card.ts`; `approveReschedule`, `declineReschedule`, `changeWindow` in `worker/db/cards.ts`; `lifetimeCoversWindow` and `WINDOW_MESSAGES.TOO_OLD` in `shared/windows.ts`), BACKEND_CONTRACT, DATA_MODEL §3. The screen for them is ADR 042.
+
+**Context.** The customer's request (040) stops the delivery. The vendor must be able to say yes to the time, say no, or choose another time, and none of these may overwrite a newer change or leave a pass that is deleted before its window.
+
+**Decision.**
+- **Three endpoints, one `UPDATE` each,** with the status moves taken from `shared/status.ts` (`approveReschedule`, `declineReschedule`, `changeWindow`) and the guards repeated in the SQL (`version`, and the statuses allowed), as for the rider swap (039).
+- **The time to approve comes from the saved request.** The approve body is `{ version }` and nothing else is read, so a vendor link cannot approve a time the customer never asked for. The `UPDATE` also checks that the saved time is the one it was given.
+- **A stale `version` is answered before anything else.** `CONFLICT` with the fresh card wins over `NOT_ALLOWED` and over a field error, so an old screen always learns what changed. This is also why a repeated "change window" is `CONFLICT` and not "that is the time already set".
+- **A repeat is `CONFLICT`, not success.** This follows the rider swap (039) and not `confirm` or `reschedule` (032, 040): those are the customer's one-tap actions, and the vendor's screen already treats a `CONFLICT` whose card holds its answer as saved.
+- **Approve confirms; decline and a new window go back to awaiting,** as the status table says. A customer who had confirmed and is declined must say yes again, and the rider is held until they do. The table was followed as written; the cost is a second tap for the customer.
+- **A note-only request cannot be approved** (`NOT_ALLOWED`): there is no time to put in. The vendor declines it or sets another window. This is not in the original contract.
+- **A time that has passed since the customer asked is refused** with `INVALID_INPUT` and `fields.windowStart`, using the words for a new pass, so the screen can say why instead of "reload".
+- **A window the pass would not live to see is refused.** `expires_at` is capped at 21 days from creation (020), so an old pass moved far ahead would be deleted before its window and its links would die. A move is refused when `expires_at` would not fall after `window_end` (`TOO_OLD`: "This pass is too old for that time. Pick a sooner time, or make a new pass."). Only a pass made about a week or more earlier can hit this. The 21-day cap itself was not changed.
+- **Moving a pass to the time it already has is refused** (`SAME`), as the customer's request is. It would otherwise take back a confirmed customer's yes for nothing. To turn down a request, decline.
+- **No daily count** is written: the counts are the customer's first open and response, and the delivery.
+
+**Consequences.** `PUT /api/card/window` is the only way a window moves after creation, and it always asks the customer again. A vendor who wants to keep a confirmed customer's yes has no way to do it.
+
+**Reconsider if** vendors approve a time and then have to ask the customer to tap yes again (a "keep their yes" choice), or the `TOO_OLD` refusal turns up in real use.
+
+### 042. The vendor's answer screen: plain words, no dialog, the customer told next, one form
+**Status:** Accepted (T4.4). **Where:** `components/AnswerBlock.tsx` (`AnswerBlock`, `ChangeTimeBlock`, `AnswerFollowUp`), `components/MoveTimeForm.tsx`, `lib/client/vendorAnswer.ts`, `newTimeMessage` in `lib/client/share.ts`, wired in `components/VendorPass.tsx` and `app/v/VendorScreen.tsx`. DESIGN.md "`/v/#` as built in T4.4".
+
+**Context.** The three endpoints of 041 need a screen. The vendor is often on a phone and answering a customer who is waiting. The Worker cannot message anyone, so nobody learns of an answer unless the vendor tells them.
+
+**Decision.**
+- **The buttons say what happens to the pass, not the API's words:** "Approve this time", "Set another time" and "Keep the old time". "Keep the old time" is the decline: the customer's request is cleared and the pass returns to awaiting, so the line under the buttons says the customer needs to say yes to it.
+- **No confirm dialog.** `Dialog` stays for cancel and delete. A warning line sits in the form ("{customer} will be asked to say yes to the new time."), and every button names its result, as for the rider swap (039). Approve is one tap: the customer asked for that time.
+- **A request with only a note has no Approve**, and "Set another time" becomes the solid button. The server would refuse it (041); the screen does not offer it.
+- **One form, two doors.** "Set another time" opens inside the request block, which stays on screen so the vendor can still see what was asked. "Change time" is the same form for a pass with no request. Its button sits in the customer's block after Call, as "Change rider" sits in the rider's: the time is agreed with the customer, and a block with only a button looked lost (see Changes of mind). It carries no time of its own, because the header already says it once. A request with only a note is titled "Their request", because "Time they asked for" over a note and no time reads wrong.
+- **The next step comes first.** After any answer, a block above the rest says what holds now and offers a solid "Send to {customer}", as after a rider swap. The customer is the one who must act: for "Keep the old time" and "Set another time" the pass is waiting for their yes again. Its state lives in `VendorPass`, not in the answer block, because the answer block disappears as soon as the card stops being a request.
+- **The next step does not outlive what it says.** It goes away when the vendor opens a form, and when the pass is read from the server again (`refreshed` in `useCard`: the tab coming back into view, the phone reconnecting, or "Check again"). The customer may have answered by then, and the block would be showing something old. The vendor's normal path (tap "Send to {customer}", come back from WhatsApp) ends with it gone, with no button to dismiss it. A check that fails does not remove it, since the old card is still on screen.
+- **The rider line says "Your rider’s link still works."** and nothing about sending: a line saying "nothing to send" directly above a button saying "Send to" was a contradiction. The block's first line also no longer tells the vendor what to do ("Tell Tunde"): the button says it.
+- **The WhatsApp message is its own (`newTimeMessage`), in three versions.** The existing customer message says "is sending your {item} {when}. Please confirm here", which would ask someone to confirm a time that is already confirmed, and would not say the time is new.
+- **The rider is not messaged.** Their link still works and their page asks for the pass again when the tab returns. The follow-up says so, and, unless the time was approved, that they will see the pass is waiting for the customer.
+- **A lost reply counts as saved** when the fresh card already holds what was sent (the same rule as the rider swap, 039): approve (`CONFIRMED` at the requested time, no request), keep (the old time, no request) and set (the new time, no request).
+- **When the pass changed under the vendor, nothing typed is kept.** Unlike the rider form, the block an answer lives in can disappear when the status changes (an approve on a request that was already declined), so the screen shows the newer pass with a notice above ("This pass changed while you were looking. Check it, then try again.") and the vendor answers again.
+- **A timeout says "It may not have saved. Try again."** The rider form says "was not changed" after a timeout, which a timeout cannot promise. This is deliberate, and the rider copy was left alone.
+
+**Consequences.** A vendor can tell a customer nothing and the customer still sees the new state the next time they open their link. The three answers are stacked at full width and 56px tall, as every button is. `VendorPass` now holds a little state.
+
+**Reconsider if** vendors often approve without sending the message (make the send part of the answer, or add a prompt), or "That pass is too old for that time" turns up often (offer to make a new pass from this one).
+
 ---
 
 ## Changes of mind
@@ -578,6 +626,9 @@ The greeting is chosen when the pass is created. Names are first names only. The
 | Who can deliver with a PIN | awaiting and confirmed passes | confirmed passes only | The customer sees the PIN only after saying yes, so on an awaiting pass it could only be guessed (036) |
 | Customer pass order | When, From, Rider, PIN | PIN under the barrier, time in the header | The PIN was far down and facts repeated |
 | PIN tries after a rider swap | kept (DATA_MODEL §3 did not reset them) | back to 0 | A new rider on a locked pass was locked at once, under the old rider's name (039) |
+| Where "Change time" sits | Its own block after "Where the rider stops" | In the customer's block, after Call | A block with only a button looked lost, cost a block and a tear line, and "Change rider" already sits in the rider's block (042) |
+| How long the "Saved, tell the customer" block stays | Until a form is opened or the page is left | Also until the pass is read from the server again | It stayed on screen after the vendor had sent the message and come back, and could show a state the customer had already answered (042) |
+| Where the vendor's answer buttons are built | T4.4 (endpoints only in its Build text; UI_SLICES counted them in slice 4) | T4.4, built in two parts (the endpoints, then the screen), now 6h | No task in BUILD_PLAN built the buttons, and the slice 4 demo needs them (041, 042) |
 
 ## Open items
 

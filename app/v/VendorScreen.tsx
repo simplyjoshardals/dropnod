@@ -5,6 +5,7 @@ import { CardMessage } from "@/components/CardMessage";
 import { StaleBar } from "@/components/StaleBar";
 import { VendorPass, VendorSkeleton } from "@/components/VendorPass";
 import { saveRider } from "@/lib/client/rider";
+import { approveNewTime, declineNewTime, moveTime } from "@/lib/client/vendorAnswer";
 import { useCard } from "@/lib/client/useCard";
 import type { VendorCard } from "@/shared/card";
 
@@ -12,7 +13,7 @@ import type { VendorCard } from "@/shared/card";
 const absolute = (path: string) => `${window.location.origin}${path}`;
 
 export function VendorScreen() {
-  const { state, retry, replace, token, stale, checking, checkAgain } = useCard<VendorCard>("v", { refreshOnReturn: true });
+  const { state, retry, replace, token, stale, checking, checkAgain, refreshed } = useCard<VendorCard>("v", { refreshOnReturn: true });
 
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-10 pt-6">
@@ -34,6 +35,15 @@ export function VendorScreen() {
             saveRider={(version, rider) =>
               token ? saveRider(token, version, rider) : Promise.resolve({ kind: "reload" as const })
             }
+            answers={{
+              approve: (version, requestedStart) =>
+                token ? approveNewTime(token, version, requestedStart) : Promise.resolve({ kind: "reload" as const }),
+              decline: (version, keptStart) =>
+                token ? declineNewTime(token, version, keptStart) : Promise.resolve({ kind: "reload" as const }),
+              move: (version, windowStart) =>
+                token ? moveTime(token, version, windowStart) : Promise.resolve({ kind: "reload" as const }),
+            }}
+            refreshed={refreshed}
             onCard={replace}
             onReload={retry}
           />

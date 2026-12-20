@@ -32,7 +32,7 @@ This was a quick search, not a market study. Delivery tracking is not new. The c
 - Create a card: my business name (remembered on this device), buyer name, buyer phone (optional), item, date, 2-hour window, my WhatsApp number (remembered on this device).
 - Copy or send ready-written messages for the buyer and rider.
 - Add or swap the rider at any time. Swapping disables the old rider link.
-- See the card's current status and act on a reschedule request (approve, change the window, or cancel).
+- See the card's current status and act on a reschedule request (approve, decline, change the window, or cancel).
 - See today's deliveries saved on this device.
 - Send my private vendor link to myself, so I can recover the card.
 

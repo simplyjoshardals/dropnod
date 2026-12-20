@@ -219,6 +219,106 @@ export async function swapRider(
   return { result: card.version !== input.version ? "conflict" : "not-allowed", card };
 }
 
+/** What a vendor's answer to a new time, or a change of window, came to. `saved` means the one UPDATE matched. */
+export interface VendorAnswer {
+  result: "saved" | "conflict" | "not-allowed" | "gone";
+  card: CardRow | null;
+}
+
+export interface WindowAnswerInput {
+  version: number;
+  /** The window's new start: the time the customer asked for (approve) or the one the vendor chose (change window). */
+  windowStart: number;
+  /** When the pass was made. The 21-day cap on its life counts from here. */
+  createdAt: number;
+}
+
+/**
+ * The vendor approves the time the customer asked for. One UPDATE: the window moves to the requested time,
+ * the expiry is worked out again from it, both request fields are cleared, and the pass is confirmed (the
+ * customer asked for this time, so they have said yes to it). It only matches while the card is still the
+ * version the vendor saw and still holds exactly this requested time. Directions, PIN, PIN tries and the
+ * rider's link are not touched. If nothing matched, the card is read again to say why.
+ */
+export async function approveReschedule(db: D1Database, id: string, input: WindowAnswerInput): Promise<VendorAnswer> {
+  const end = windowEnd(input.windowStart);
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'CONFIRMED',
+              window_start = ?1,
+              window_end = ?2,
+              expires_at = ?3,
+              reschedule_start = NULL,
+              reschedule_note = NULL,
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?4 AND version = ?5
+          AND status = 'RESCHEDULE_REQUESTED'
+          AND reschedule_start = ?1`,
+    )
+    .bind(input.windowStart, end, expiresAt(end, input.createdAt), id, input.version)
+    .run();
+  return answered(db, id, input.version, update.meta.changes === 1);
+}
+
+/**
+ * The vendor declines the request. One UPDATE: the pass goes back to awaiting (the table in
+ * shared/status.ts: the customer must say yes again), the request is cleared, and the window and
+ * expiry stay as they were. If nothing matched, the card is read again to say why.
+ */
+export async function declineReschedule(db: D1Database, id: string, input: { version: number }): Promise<VendorAnswer> {
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'AWAITING_BUYER',
+              reschedule_start = NULL,
+              reschedule_note = NULL,
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?1 AND version = ?2
+          AND status = 'RESCHEDULE_REQUESTED'`,
+    )
+    .bind(id, input.version)
+    .run();
+  return answered(db, id, input.version, update.meta.changes === 1);
+}
+
+/**
+ * The vendor sets another window. One UPDATE, allowed on any open pass (this is also how a vendor answers a
+ * requested time with a different one). The window moves, the expiry is worked out again, any request is
+ * cleared, and the pass goes back to awaiting so the customer says yes to the new time. If nothing matched,
+ * the card is read again to say why.
+ */
+export async function changeWindow(db: D1Database, id: string, input: WindowAnswerInput): Promise<VendorAnswer> {
+  const end = windowEnd(input.windowStart);
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'AWAITING_BUYER',
+              window_start = ?1,
+              window_end = ?2,
+              expires_at = ?3,
+              reschedule_start = NULL,
+              reschedule_note = NULL,
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?4 AND version = ?5
+          AND status IN ('AWAITING_BUYER', 'CONFIRMED', 'RESCHEDULE_REQUESTED')`,
+    )
+    .bind(input.windowStart, end, expiresAt(end, input.createdAt), id, input.version)
+    .run();
+  return answered(db, id, input.version, update.meta.changes === 1);
+}
+
+/** Reads the card again after a vendor UPDATE. A newer version means the vendor's screen is out of date; anything else is a rule. */
+async function answered(db: D1Database, id: string, version: number, saved: boolean): Promise<VendorAnswer> {
+  const card = await getCardRow(db, id);
+  if (!card) return { result: "gone", card: null };
+  if (saved) return { result: "saved", card };
+  return { result: card.version !== version ? "conflict" : "not-allowed", card };
+}
+
 export async function getCardRow(db: D1Database, id: string): Promise<CardRow | null> {
   return db.prepare("SELECT * FROM cards WHERE id = ?1").bind(id).first<CardRow>();
 }

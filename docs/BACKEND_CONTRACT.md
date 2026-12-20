@@ -10,6 +10,7 @@
 | Static Next.js pages use inline scripts, which a strict CSP blocks | Add script hashes at build time, as a header in `_headers` | ARCHITECTURE |
 | Local development with a static export | Rewrite `/api` only in development | ARCHITECTURE |
 | Window changes affect expiry | Recompute `expires_at`, clear reschedule fields | This file |
+| An old pass moved far ahead could be deleted before its window | Refuse a window the pass would not live to see (`TOO_OLD`) | This file, DATA_MODEL |
 
 ## 2. Requests
 
@@ -103,6 +104,24 @@ A successful answer is the rider's card (status `DELIVERED`, no PIN). Rate limit
 
 A successful answer is the vendor's card (the same fields as `GET`). Its `links.rider` is the **new** rider's link. Every earlier rider link, including one shared before any rider was added, stops working at once (`GONE`), so the vendor has to send the new one. The vendor and customer links do not change. The PIN tries start again at 5, so a pass locked on the old rider is not locked for the new one. The status, the window, the directions and the PIN do not change. The same person entered again is a swap too: it gives a new link and kills the old one.
 
+**Answering a new time (`POST /api/card/reschedule/approve` and `POST /api/card/reschedule/decline`).** Vendor token only (customer or rider get `FORBIDDEN`; a wrong or missing link gets `GONE`). The body is `{ "version": n }` and nothing else is read: the time to approve comes from the saved request, never from the body. In order:
+
+1. A `version` that is not the card's current one gives `CONFLICT` (409) with the fresh vendor card in `card`, whatever the status is now, and nothing is saved. This comes before the status check, so an old screen is told to reload with the new card rather than that the action is gone.
+2. The status must be `RESCHEDULE_REQUESTED` (`approveReschedule` and `declineReschedule` in `shared/status.ts`), or `NOT_ALLOWED` (409).
+3. **Approve only:** a request that holds only a note has no time to approve and gives `NOT_ALLOWED`; the vendor declines it or sets another window. A requested time that has passed since the customer asked, or that the pass would not live to see (§5), gives `INVALID_INPUT` with `fields.windowStart`, so the screen can say why and offer another time.
+4. One `UPDATE` does the work, and it only matches if the `version` is still the one the vendor saw and the pass is still `RESCHEDULE_REQUESTED` (approve also checks that the saved time is the one it was given). Approve sets the window to the requested time, works out `window_end` and `expires_at` again, clears both request fields, sets `CONFIRMED` (the customer asked for this time) and adds one to `version`. Decline sets `AWAITING_BUYER`, clears both request fields and adds one to `version`; the window and the expiry stay. A confirmed customer who asked for a new time and is declined must say yes again.
+5. If nothing matched, the card is read again. A different `version` gives `CONFLICT` with the fresh vendor card; anything else is `NOT_ALLOWED`.
+
+**Changing the window (`PUT /api/card/window`).** Vendor token only. The body is `{ "version": n, "windowStart": seconds }`. It works on any open pass, including one with a request waiting (setting another window is how a vendor answers a request with a different time). In order:
+
+1. A `version` that is not current gives `CONFLICT` with the fresh vendor card, as above. This comes first so that a retry after a lost reply, which carries the old version, is told the pass already changed instead of "that is the time already set".
+2. The status must allow it (`changeWindow`), or `NOT_ALLOWED`.
+3. `windowStart` is checked like a new pass (not over, within 14 days) and must fit the pass's life (§5), or `INVALID_INPUT` with `fields.windowStart`. The time the pass already has is refused with `fields.windowStart`: "That is the time already set. Pick a different time." (Moving a confirmed pass to its own time would only take back the customer's yes; to turn down a request, use decline.)
+4. One `UPDATE` sets the window, `window_end` and `expires_at`, clears both request fields, sets `AWAITING_BUYER` and adds one to `version`. The customer must say yes to the new time, and the rider cannot close the pass with the PIN until they do. It only matches if the `version` is still the one the vendor saw and the pass is still open.
+5. If nothing matched, the card is read again, as above.
+
+A successful answer from all three is the vendor's card (the same fields as `GET`). The rider's link, the PIN, the PIN tries and the saved directions do not change. Sending the same request twice gives `CONFLICT` the second time, and that card already holds the answer, so the screen counts it as saved. No daily count is written.
+
 **Retries from the form:** the browser makes `requestId` once and reuses it only while the details are unchanged. If the vendor edits anything after a failed send, a new `requestId` is made, because the server answers a repeated id with the original card and would silently drop the edit. The browser gives up after 10 seconds (`TIMEOUT`) and treats a failed fetch as `OFFLINE`.
 
 **Validation:** every body above has a Zod schema in `shared/schemas.ts`, used by both the Worker and the forms. An empty optional text box counts as not sent. Rider name and number come together or not at all (when a pass is created; `PUT /api/card/rider` needs both). `lat` and `lng` come together. `INVALID_INPUT` carries `fields` from `fieldErrors()`, one plain-words message per field. Phone fields accept any common way of typing a Nigerian mobile number and arrive normalised.
@@ -186,7 +205,8 @@ interface ApiError {
 
 - A window must end in the future and start no more than 14 days ahead (`checkWindowStart` in `shared/windows.ts`; `ENDED` or `TOO_FAR`).
 - Any window change sets `expires_at` again (including the 21-day cap).
-- Changing or approving a window clears `reschedule_start` and `reschedule_note`.
+- Changing or approving a window clears `reschedule_start` and `reschedule_note`. Declining a request clears them too.
+- A new window must leave the pass alive while it runs: its `expires_at` (72h after the window, capped at 21 days from creation) must fall after the window's end (`lifetimeCoversWindow` in `shared/windows.ts`; `TOO_OLD`). Only an old pass can fail this.
 
 ## 6. Demo data
 

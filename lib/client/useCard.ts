@@ -22,7 +22,9 @@ const serverHash = (): string | undefined => undefined;
  * page is visible, so a link-preview robot never counts.
  * `refreshOnReturn` (rider) asks again when the tab comes back into view or the phone reconnects, so
  * an old "Go" does not linger. `stale` is true when that check failed and the old card is still shown;
- * `checkAgain` asks once more by hand, and `checking` is true while it runs.
+ * `checkAgain` asks once more by hand, and `checking` is true while it runs. `refreshed` counts the checks that
+ * got an answer, so a screen can drop something that was true only until the pass was read again (the vendor's
+ * "Saved, now tell the customer" block). Putting a card on screen with `replace()` does not count.
  */
 export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boolean; refreshOnReturn?: boolean } = {}) {
   const hash = useSyncExternalStore(subscribeToHash, readHash, serverHash);
@@ -32,6 +34,7 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
   const [slow, setSlow] = useState(false);
   const [stale, setStale] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [refreshed, setRefreshed] = useState(0);
 
   useEffect(() => {
     if (!token) return;
@@ -83,7 +86,10 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
       const answered = next.kind === "ready" || next.kind === "unavailable";
       setStale(!answered);
       setChecking(false);
-      if (answered) setResult({ token, attempt, state: next });
+      if (answered) {
+        setResult({ token, attempt, state: next });
+        setRefreshed((n) => n + 1);
+      }
     });
   }, [token, attempt, role]);
 
@@ -114,5 +120,5 @@ export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boo
     return () => document.removeEventListener("visibilitychange", send);
   }, [options.markSeen, ready, token]);
 
-  return { state, retry, replace, stale, checking, checkAgain, token: token ?? null };
+  return { state, retry, replace, stale, checking, checkAgain, refreshed, token: token ?? null };
 }

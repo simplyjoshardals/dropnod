@@ -20,9 +20,15 @@ export function checkWindowStart(windowStart: number, now: number): "ENDED" | "T
   return null;
 }
 
+/** True when the pass still exists while the window runs: `expiresAt` (72h after the window, capped at 21 days from creation) must fall after the window's end. A pass made long ago can fail this for a window far ahead. */
+export function lifetimeCoversWindow(windowEndTime: number, createdAt: number): boolean {
+  return expiresAt(windowEndTime, createdAt) > windowEndTime;
+}
+
 /** Plain-words reasons a window start is refused. One copy, used by the forms and the Worker. */
 export const WINDOW_MESSAGES = {
   ENDED: "That time has already passed. Pick a later time.",
   TOO_FAR: "Pick a day within the next 14 days.",
   SAME: "That is the time already set. Pick a different time.",
+  TOO_OLD: "This pass is too old for that time. Pick a sooner time, or make a new pass.",
 } as const;

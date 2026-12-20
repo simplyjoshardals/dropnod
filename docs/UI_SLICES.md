@@ -18,7 +18,7 @@ Each slice is UI plus the backend it needs, usable end to end. The core flow com
   - Covers: `/r/#` (all verdicts, gate code, map, call, PIN entry, wrong, locked, not recorded), `deliver`
   - Done when: the correct PIN delivers; the sixth try is locked; the response has no PIN or vendor number
 
-- [ ] **4. Vendor controls** (9h)
+- [ ] **4. Vendor controls** (12h)
   - Covers: `/v/#` (status, opened, rider add or swap, approve, decline, change window, cancel, delete, no-PIN delivery), customer new-time form
   - Done when: the old rider link dies after a swap; a stale screen cannot overwrite a newer change
 
@@ -34,4 +34,4 @@ Each slice is UI plus the backend it needs, usable end to end. The core flow com
   - Covers: offline, slow, conflict, rate limits, cron purge, daily counts, dark mode, reduced motion, accessibility pass
   - Done when: every security test in DATA_MODEL passes; one Playwright run covers create, confirm, deliver
 
-**Total: about 74 hours (see BUILD_PLAN.md).** If short of time, cut in this order: printing animation, weak-GPS message, dark mode.
+**Total: about 77 hours (see BUILD_PLAN.md).** If short of time, cut in this order: printing animation, weak-GPS message, dark mode.

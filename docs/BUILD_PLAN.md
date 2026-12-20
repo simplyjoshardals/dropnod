@@ -10,11 +10,11 @@
 | 1. Create a pass | 11 |
 | 2. Customer confirms | 10 |
 | 3. Rider delivers | 7 |
-| 4. Vendor controls | 11 |
+| 4. Vendor controls | 14 |
 | 5. Gate logbook | 3 |
 | 6. Front gate | 12 |
 | 7. Night shift | 12 |
-| **Total** | **74** (about 2½ weeks) |
+| **Total** | **77** (about 2½ weeks) |
 
 **Why these are risky**
 
@@ -138,7 +138,7 @@ Mistakes here leak data or fake a delivery.
 
 **Demo to record:** The full loop: create, confirm, GO, PIN, DELIVERED.
 
-## Slice 4. Vendor controls (11h)
+## Slice 4. Vendor controls (14h)
 
 Many actions, familiar work.
 
@@ -154,9 +154,9 @@ Many actions, familiar work.
   - Build: Endpoint and form, and the "I need a new time" button on `/c/` beside Yes
   - Done when: Rider sees DO NOT LEAVE
   - Depends on: T2.3
-- [ ] **T4.4 Approve, decline, change window** (3h)
-  - Build: Three endpoints, expiry recomputed, reschedule fields cleared
-  - Done when: Statuses follow the table in DATA_MODEL.md
+- [x] **T4.4 Approve, decline, change window** (6h)
+  - Build: Three endpoints, expiry recomputed, reschedule fields cleared; and on `/v/#` the vendor's buttons for them: under "Time they asked for", Approve, "Set another time" (day and window picker) and "Keep the old time"; "Change time" on a pass with no request; notices for conflict, not allowed, a time that has passed, a pass too old for the time, offline and slow; after any answer, a block that says what holds now and sends the customer the news
+  - Done when: Statuses follow the table in DATA_MODEL.md; a reschedule stops the rider, the vendor approves it, and the rider can deliver; a stale screen gets the conflict notice
   - Depends on: T4.1, T4.3
 - [ ] **T4.5 Cancel, delete, no-PIN delivery** (2h)
   - Build: Endpoints and confirm dialogs

@@ -1,6 +1,8 @@
 "use client";
 
 import { NavigationArrowIcon } from "@phosphor-icons/react/dist/ssr";
+import { type ReactNode, useState } from "react";
+import { AnswerBlock, AnswerFollowUp, ChangeTimeBlock, type Followed } from "@/components/AnswerBlock";
 import { Barrier } from "@/components/Barrier";
 import { ContactBlock } from "@/components/ContactBlock";
 import { LinkButton } from "@/components/LinkButton";
@@ -11,6 +13,7 @@ import { type Verdict, VerdictHeader } from "@/components/VerdictHeader";
 import { directionsUrl } from "@/lib/client/maps";
 import type { RiderDetails, RiderOutcome } from "@/lib/client/rider";
 import { firstName } from "@/lib/client/share";
+import type { VendorAnswers } from "@/lib/client/vendorAnswer";
 import { restingBarrier } from "@/shared/barrier";
 import type { VendorCard } from "@/shared/card";
 import { formatDay, formatTime, formatWindow } from "@/shared/lagos";
@@ -59,23 +62,42 @@ export function vendorVerdict(card: VendorCard): Verdict {
 }
 
 /**
- * The vendor's view of one pass: it shows the pass, adds or swaps the rider, and sends the links again. The other
- * actions (answer a new time, cancel, close without a PIN) come in later tasks. `links` are full addresses, ready
- * to send. `saveRider` makes the call; `onCard` puts a newer card on screen; `onReload` loads the real state again.
+ * The vendor's view of one pass: it shows the pass, answers a new time or changes the time, adds or swaps the rider,
+ * and sends the links again. The other actions (cancel, close without a PIN) come in later tasks. `links` are full
+ * addresses, ready to send. `saveRider` and `answers` make the calls; `onCard` puts a newer card on screen; `onReload`
+ * loads the real state again. `refreshed` counts the times the pass was read from the server again: the next step
+ * shown after an answer is dropped then, since the customer may have answered it by now.
  */
 export function VendorPass({
   card,
   links,
   saveRider,
+  answers,
+  refreshed,
   onCard,
   onReload,
 }: {
   card: VendorCard;
   links: ShareLinks;
   saveRider: (version: number, rider: RiderDetails) => Promise<RiderOutcome>;
+  answers: VendorAnswers;
+  refreshed: number;
   onCard: (card: VendorCard) => void;
   onReload: () => void;
 }) {
+  // What the vendor's last answer was, so telling the customer comes first. Opening a form clears it, and so does
+  // reading the pass from the server again (`at` is the count when it was saved), which may show the customer answered.
+  const [last, setLast] = useState<(Followed & { at: number }) | null>(null);
+  const followed = last && last.at === refreshed ? last : null;
+  const wiring = {
+    answers,
+    onReload,
+    onOpen: () => setLast(null),
+    onFollow: (kind: Followed["kind"], next: VendorCard) => {
+      setLast({ kind, id: Date.now(), at: refreshed });
+      onCard(next);
+    },
+  };
   const verdict = vendorVerdict(card);
   const buyer = firstName(card.buyerName);
   const open = card.status !== "DELIVERED" && card.status !== "CANCELLED";
@@ -85,6 +107,24 @@ export function VendorPass({
   const opened = !open ? undefined : card.buyerSeenAt ? `Opened ${moment(card.buyerSeenAt, card.serverNow)}.` : "Not opened yet.";
   // The time is in the header once: in the reason line when it is over, otherwise here. A new time has its own block.
   const showTime = open && card.status !== "RESCHEDULE_REQUESTED" && card.serverNow < card.windowEnd;
+
+  // “Change time” goes in the customer's block, after Call, while no request is waiting (then “Set another time” does it).
+  const canChangeTime = open && card.status !== "RESCHEDULE_REQUESTED";
+  const customer = (change: ReactNode) =>
+    card.buyerPhone ? (
+      <ContactBlock name={buyer} role="your customer" phone={card.buyerPhone} note={opened}>
+        {change}
+      </ContactBlock>
+    ) : (
+      <PassBlock>
+        <h2 className="break-words text-lead">
+          <span className="font-bold">{buyer}</span>
+          <span className="text-ink-soft">, your customer</span>
+        </h2>
+        {opened && <p className="text-ink-soft">{opened}</p>}
+        {change}
+      </PassBlock>
+    );
 
   return (
     <article className="overflow-hidden rounded-pass border-2 border-ink bg-ground">
@@ -98,30 +138,11 @@ export function VendorPass({
         <Barrier state={restingBarrier(card.status)} className="mb-3 mt-3" />
       </div>
 
-      {card.status === "RESCHEDULE_REQUESTED" && card.reschedule && (
-        <PassBlock title="Time they asked for">
-          {card.reschedule.windowStart !== null && (
-            <p className="font-display text-window uppercase leading-none">
-              <span className="whitespace-nowrap">{sentence(formatDay(card.reschedule.windowStart, card.serverNow))},</span>{" "}
-              <span className="whitespace-nowrap">{formatWindow(card.reschedule.windowStart)}</span>
-            </p>
-          )}
-          {card.reschedule.note && <p className="break-words text-lead">{card.reschedule.note}</p>}
-          <p className="text-ink-soft">It was set for {whenText(card)}.</p>
-        </PassBlock>
-      )}
+      {open && followed && <AnswerFollowUp key={followed.id} followed={followed} card={card} links={links} />}
 
-      {card.buyerPhone ? (
-        <ContactBlock name={buyer} role="your customer" phone={card.buyerPhone} note={opened} />
-      ) : (
-        <PassBlock>
-          <h2 className="break-words text-lead">
-            <span className="font-bold">{buyer}</span>
-            <span className="text-ink-soft">, your customer</span>
-          </h2>
-          {opened && <p className="text-ink-soft">{opened}</p>}
-        </PassBlock>
-      )}
+      <AnswerBlock card={card} {...wiring} />
+
+      {canChangeTime ? <ChangeTimeBlock card={card} {...wiring}>{customer}</ChangeTimeBlock> : customer(null)}
 
       {open && (
         <RiderBlock card={card} links={links} save={(rider) => saveRider(card.version, rider)} onCard={onCard} onReload={onReload} />

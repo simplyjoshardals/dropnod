@@ -75,6 +75,26 @@ export function yourLinkMessage(card: ShareCard, link: string, now: number): str
   );
 }
 
+/** What the vendor did with a customer's new-time request (or with the window): the three messages below. */
+export type NewTimeKind = "approved" | "kept" | "moved";
+
+/**
+ * From the vendor to the customer after answering a new time or changing the window. `card` is the card AFTER the
+ * answer, so `when` is the time that now holds. Approved needs no reply from the customer; the other two ask them to
+ * say yes to the time again, because the pass is back to awaiting.
+ */
+export function newTimeMessage(card: ShareCard, link: string, now: number, kind: NewTimeKind): string {
+  const hello = `${greeting(now)} ${firstName(card.buyerName)}.`;
+  switch (kind) {
+    case "approved":
+      return lines(hello, `${card.vendorName} has said yes. Your ${card.item} will come ${when(card, now)}.`, `See it here:\n${link}`);
+    case "kept":
+      return lines(hello, `${card.vendorName} cannot move your ${card.item}. The time stays ${when(card, now)}.`, `Please confirm here:\n${link}`);
+    case "moved":
+      return lines(hello, `${card.vendorName} has set a new time for your ${card.item}: ${when(card, now)}.`, `Please confirm here:\n${link}`);
+  }
+}
+
 /**
  * https://wa.me/234…?text=…  opens that person's chat with the message typed in.
  * With no number, https://wa.me/?text=… lets the person choose the contact in WhatsApp.

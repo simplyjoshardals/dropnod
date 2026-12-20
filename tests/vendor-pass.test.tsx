@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { VendorPass, vendorVerdict } from "@/components/VendorPass";
+import { ANSWER_MESSAGES, type AnswerOutcome, type VendorAnswers } from "@/lib/client/vendorAnswer";
 import type { VendorCard } from "@/shared/card";
 
 afterEach(cleanup);
@@ -16,8 +18,13 @@ const card = (over: Partial<VendorCard> = {}): VendorCard =>
     landmark: null, gateCode: null, instruction: null, lat: null, lng: null, reschedule: null, pinLocked: false,
     delivered: null, contactOptIn: false, links: { vendor: "/v/#mine", customer: "/c/#cust", rider: "/r/#ride" }, ...over,
   }) as VendorCard;
+const noAnswers: VendorAnswers = {
+  approve: async () => ({ kind: "reload" }),
+  decline: async () => ({ kind: "reload" }),
+  move: async () => ({ kind: "reload" }),
+};
 const show = (over: Partial<VendorCard> = {}) =>
-  render(<VendorPass card={card(over)} links={links} saveRider={async () => ({ kind: "reload" })} onCard={() => {}} onReload={() => {}} />);
+  render(<VendorPass card={card(over)} links={links} saveRider={async () => ({ kind: "reload" })} answers={noAnswers} refreshed={0} onCard={() => {}} onReload={() => {}} />);
 const word = (over: Partial<VendorCard>) => {
   const v = vendorVerdict(card(over));
   return `${v.word}/${v.tone}`;
@@ -174,5 +181,155 @@ describe("VendorPass", () => {
       expect(screen.getByRole("button", { name: "Change rider" }), JSON.stringify(over)).toBeTruthy();
       cleanup();
     }
+  });
+});
+
+describe("VendorPass: answering a new time and changing the time", () => {
+  const asked = { status: "RESCHEDULE_REQUESTED", reschedule: { windowStart: START + 86400, note: null } } as const;
+  const buttons = () => screen.queryAllByRole("button").map((b) => b.textContent);
+  const change = () => screen.getByRole("button", { name: "Change time" });
+
+  it("shows the three answers under the time they asked for, and no Change time", () => {
+    show(asked);
+    expect(screen.getByRole("heading", { name: "Time they asked for" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve this time" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set another time" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Keep the old time" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change time" })).toBeNull();
+  });
+
+  it("has no Approve for a request that holds only a note", () => {
+    show({ status: "RESCHEDULE_REQUESTED", reschedule: { windowStart: null, note: "later please" } });
+    expect(screen.queryByRole("button", { name: "Approve this time" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Keep the old time" })).toBeTruthy();
+  });
+
+  it("offers Change time on an open pass with no request, and nothing to answer", () => {
+    for (const over of [{ status: "AWAITING_BUYER" }, { status: "CONFIRMED" }, { status: "CONFIRMED", pinLocked: true }] as Partial<VendorCard>[]) {
+      show(over);
+      expect(buttons(), JSON.stringify(over)).toContain("Change time");
+      expect(screen.queryByRole("button", { name: "Approve this time" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Time they asked for" })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("offers neither on a pass that is over", () => {
+    show({ status: "CANCELLED" });
+    expect(buttons()).not.toContain("Change time");
+    cleanup();
+    show({ status: "DELIVERED", delivered: { at: START, via: "PIN", reason: null } });
+    expect(buttons()).not.toContain("Change time");
+    expect(screen.queryByRole("button", { name: "Approve this time" })).toBeNull();
+  });
+
+  it("puts Change time in the customer's block, after Call, and before the rider", () => {
+    show();
+    const call = screen.getByRole("link", { name: "Call Tunde" });
+    const change = screen.getByRole("button", { name: "Change time" });
+    const rider = screen.getByRole("link", { name: "Call Musa" });
+    expect(call.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(change.compareDocumentPosition(rider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // It is in the same block as the customer: nothing but that block's own content is between them.
+    expect(change.closest("section")).toBe(call.closest("section"));
+  });
+
+  it("puts Change time in the customer's block when there is no number to call", () => {
+    show({ buyerPhone: null });
+    const name = screen.getByRole("heading", { name: /Tunde/ });
+    expect(change().closest("section")).toBe(name.closest("section"));
+  });
+
+  /** The screen's own job: keep the card in state, so the answer's new card replaces the one on screen. */
+  function Screen({ start, approve, refreshed = 0 }: { start: Partial<VendorCard>; approve?: () => Promise<AnswerOutcome>; refreshed?: number }) {
+    const [current, setCurrent] = useState(card(start));
+    const answers: VendorAnswers = { ...noAnswers, approve: approve ?? noAnswers.approve };
+    return <VendorPass card={current} links={links} saveRider={async () => ({ kind: "reload" })} answers={answers} refreshed={refreshed} onCard={setCurrent} onReload={() => {}} />;
+  }
+
+  it("after an answer, puts telling the customer first, and drops it when a form opens", async () => {
+    const approved = card({ status: "CONFIRMED", version: 4, windowStart: START + 86400, windowEnd: START + 86400 + 7200, reschedule: null });
+    render(<Screen start={asked} approve={async () => ({ kind: "saved", card: approved })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve this time" }));
+    const send = await screen.findByRole("link", { name: "Send to Tunde" });
+    const status = screen.getByRole("status");
+    expect(status.textContent).toContain("Tunde is confirmed for tomorrow");
+    expect(document.activeElement).toBe(status);
+    // The request is gone, the answers are gone, the next step is above the customer's contact.
+    expect(screen.queryByRole("button", { name: "Approve this time" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Time they asked for" })).toBeNull();
+    expect(send.compareDocumentPosition(screen.getByRole("link", { name: "Call Tunde" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change time" }));
+    expect(screen.queryByRole("link", { name: "Send to Tunde" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Set another time" })).toBeTruthy();
+  });
+
+  it("says the pass changed, and shows the newer pass, when an answer did not go through", async () => {
+    const newer = card({ status: "AWAITING_BUYER", version: 6, reschedule: null });
+    render(<Screen start={asked} approve={async () => ({ kind: "changed", card: newer })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve this time" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(ANSWER_MESSAGES.changed);
+    expect(screen.queryByRole("heading", { name: "Time they asked for" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change time" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^Send to Tunde/ })).toBeNull();
+  });
+
+  it("hides the next step if the pass ends meanwhile", async () => {
+    const cancelled = card({ status: "CANCELLED", version: 5, reschedule: null });
+    const approve = vi.fn(async (): Promise<AnswerOutcome> => ({ kind: "saved", card: cancelled }));
+    render(<Screen start={asked} approve={approve} />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve this time" }));
+    await vi.waitFor(() => expect(approve).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("link", { name: "Send to Tunde" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change time" })).toBeNull();
+  });
+});
+
+describe("VendorPass: the next step after an answer does not outlive what it says", () => {
+  const asked = { status: "RESCHEDULE_REQUESTED", reschedule: { windowStart: START + 86400, note: null } } as const;
+  const approved = card({ status: "CONFIRMED", version: 4, windowStart: START + 86400, windowEnd: START + 86400 + 7200, reschedule: null });
+
+  function Screen({ refreshed, approve }: { refreshed: number; approve: () => Promise<AnswerOutcome> }) {
+    const [current, setCurrent] = useState(card(asked));
+    const answers: VendorAnswers = { approve, decline: async () => ({ kind: "reload" }), move: async () => ({ kind: "reload" }) };
+    return <VendorPass card={current} links={links} saveRider={async () => ({ kind: "reload" })} answers={answers} refreshed={refreshed} onCard={setCurrent} onReload={() => {}} />;
+  }
+  const saved = async (): Promise<AnswerOutcome> => ({ kind: "saved", card: approved });
+
+  it("leaves when the pass is read from the server again, and does not come back", async () => {
+    const { rerender } = render(<Screen refreshed={0} approve={saved} />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve this time" }));
+    await screen.findByRole("link", { name: "Send to Tunde" });
+    rerender(<Screen refreshed={1} approve={saved} />);
+    expect(screen.queryByRole("link", { name: "Send to Tunde" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    // The pass itself is still the one that was saved.
+    expect(screen.getByRole("link", { name: "Call Tunde" })).toBeTruthy();
+    rerender(<Screen refreshed={1} approve={saved} />);
+    expect(screen.queryByRole("link", { name: "Send to Tunde" })).toBeNull();
+  });
+
+  it("stays while the pass has not been read again", async () => {
+    const { rerender } = render(<Screen refreshed={3} approve={saved} />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve this time" }));
+    await screen.findByRole("link", { name: "Send to Tunde" });
+    rerender(<Screen refreshed={3} approve={saved} />);
+    expect(screen.getByRole("link", { name: "Send to Tunde" })).toBeTruthy();
+  });
+
+  it("is only dropped by a read that comes after it: an answer after a read shows again", async () => {
+    const { rerender } = render(<Screen refreshed={0} approve={saved} />);
+    rerender(<Screen refreshed={2} approve={saved} />); // the page was read twice before the vendor answered
+    fireEvent.click(screen.getByRole("button", { name: "Approve this time" }));
+    expect(await screen.findByRole("link", { name: "Send to Tunde" })).toBeTruthy();
+  });
+
+  it("drops the “pass changed” notice the same way", async () => {
+    const changed = async (): Promise<AnswerOutcome> => ({ kind: "changed", card: card({ status: "AWAITING_BUYER", version: 6, reschedule: null }) });
+    const { rerender } = render(<Screen refreshed={0} approve={changed} />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve this time" }));
+    await screen.findByRole("alert");
+    rerender(<Screen refreshed={1} approve={changed} />);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

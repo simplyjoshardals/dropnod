@@ -1,8 +1,20 @@
-import { Hono } from "hono";
-import { confirmSchema, deliverSchema, rescheduleSchema, riderSchema } from "../../shared/schemas";
+import { Hono, type Context } from "hono";
+import { confirmSchema, deliverSchema, rescheduleSchema, riderSchema, versionOnlySchema, windowSchema } from "../../shared/schemas";
 import { isFinal, MAX_PIN_TRIES, nextStatus } from "../../shared/status";
-import { checkWindowStart, WINDOW_MESSAGES } from "../../shared/windows";
-import { confirmCard, getCardRow, hasLead, markDeliveredWithPin, requestReschedule, spendPinAttempt, swapRider } from "../db/cards";
+import { checkWindowStart, lifetimeCoversWindow, WINDOW_MESSAGES, windowEnd } from "../../shared/windows";
+import {
+  approveReschedule,
+  changeWindow,
+  confirmCard,
+  declineReschedule,
+  getCardRow,
+  hasLead,
+  markDeliveredWithPin,
+  requestReschedule,
+  spendPinAttempt,
+  swapRider,
+  type VendorAnswer,
+} from "../db/cards";
 import { bumpCount } from "../db/counts";
 import { requireRole } from "../lib/auth";
 import { readBody } from "../lib/body";
@@ -146,6 +158,112 @@ card.put("/rider", async (c) => {
   const vendorCard = toVendorCard(row, { now, contactOptIn: await hasLead(c.env.DB, row.vendor_phone), links });
   if (outcome.result === "conflict") return c.json({ error: { code: "CONFLICT" }, card: vendorCard }, 409);
   return c.json(vendorCard);
+});
+
+/** The vendor's card as it is now, with the links (the rider's link depends on the rider version). */
+async function vendorCardOf(c: Context<{ Bindings: Env }>, row: CardRow, now: number) {
+  const links = await cardLinks(assertSecret(c.env.TOKEN_SECRET), row.id, row.rider_version);
+  return toVendorCard(row, { now, contactOptIn: await hasLead(c.env.DB, row.vendor_phone), links });
+}
+
+/** CONFLICT: the vendor's screen is out of date. Nothing is saved, and the fresh card comes back. */
+async function vendorConflict(c: Context<{ Bindings: Env }>, row: CardRow, now: number) {
+  return c.json({ error: { code: "CONFLICT" }, card: await vendorCardOf(c, row, now) }, 409);
+}
+
+/** The end of every vendor answer below: turns what the UPDATE came to into the response. */
+async function vendorAnswer(c: Context<{ Bindings: Env }>, outcome: VendorAnswer, now: number) {
+  if (outcome.result === "gone" || !outcome.card) return apiError(c, "GONE");
+  if (outcome.result === "not-allowed") return apiError(c, "NOT_ALLOWED");
+  if (outcome.result === "conflict") return vendorConflict(c, outcome.card, now);
+  return c.json(await vendorCardOf(c, outcome.card, now));
+}
+
+/**
+ * Why `start` cannot be this pass's window, in the words for `fields.windowStart`, or null when it can.
+ * The time must not be over or more than 14 days away, and the pass must still exist while it runs:
+ * its life is capped at 21 days from creation, so an old pass cannot be moved far ahead.
+ */
+function windowRefusal(start: number, createdAt: number, now: number): string | null {
+  const problem = checkWindowStart(start, now);
+  if (problem) return WINDOW_MESSAGES[problem];
+  if (!lifetimeCoversWindow(windowEnd(start), createdAt)) return WINDOW_MESSAGES.TOO_OLD;
+  return null;
+}
+
+// POST /api/card/reschedule/approve: the vendor accepts the time the customer asked for. Vendor link only.
+// The requested time becomes the window and the pass is confirmed. A stale `version` gets CONFLICT with the fresh
+// vendor card, whatever the status is now (the screen is out of date either way). Nothing is read from the body but `version`.
+card.post("/reschedule/approve", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, versionOnlySchema);
+  if ("response" in body) return body.response;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  if (row.version !== body.data.version) return vendorConflict(c, row, now);
+  if (nextStatus(row.status, "approveReschedule") === null) return apiError(c, "NOT_ALLOWED");
+  // A request with only a note holds no time to approve: the vendor declines it, or sets another window.
+  if (row.reschedule_start === null) return apiError(c, "NOT_ALLOWED");
+  // The customer asked while the time was ahead; it may be over by now.
+  const refusal = windowRefusal(row.reschedule_start, row.created_at, now);
+  if (refusal) return apiError(c, "INVALID_INPUT", { fields: { windowStart: refusal } });
+
+  const outcome = await approveReschedule(c.env.DB, row.id, {
+    version: row.version,
+    windowStart: row.reschedule_start,
+    createdAt: row.created_at,
+  });
+  return vendorAnswer(c, outcome, now);
+});
+
+// POST /api/card/reschedule/decline: the vendor says no to the request. Vendor link only.
+// The window stays, the request is cleared, and the pass goes back to awaiting.
+card.post("/reschedule/decline", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, versionOnlySchema);
+  if ("response" in body) return body.response;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  if (row.version !== body.data.version) return vendorConflict(c, row, now);
+  if (nextStatus(row.status, "declineReschedule") === null) return apiError(c, "NOT_ALLOWED");
+
+  return vendorAnswer(c, await declineReschedule(c.env.DB, row.id, { version: row.version }), now);
+});
+
+// PUT /api/card/window: the vendor sets another window on an open pass. Vendor link only.
+// Any request is cleared and the pass goes back to awaiting, so the customer says yes to the new time.
+// The time is checked like a new pass (not over, within 14 days) and must fit the pass's life (see windowRefusal).
+card.put("/window", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, windowSchema);
+  if ("response" in body) return body.response;
+  const input = body.data;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  // Checked before the time: a retry after a lost reply carries the old version and must get CONFLICT with the
+  // card that already holds the new window, not "that is the time already set".
+  if (row.version !== input.version) return vendorConflict(c, row, now);
+  if (nextStatus(row.status, "changeWindow") === null) return apiError(c, "NOT_ALLOWED");
+
+  const refusal = windowRefusal(input.windowStart, row.created_at, now);
+  if (refusal) return apiError(c, "INVALID_INPUT", { fields: { windowStart: refusal } });
+  // Moving a confirmed pass to the time it already has would only take back the customer's yes.
+  if (input.windowStart === row.window_start) {
+    return apiError(c, "INVALID_INPUT", { fields: { windowStart: WINDOW_MESSAGES.SAME } });
+  }
+
+  const outcome = await changeWindow(c.env.DB, row.id, {
+    version: row.version,
+    windowStart: input.windowStart,
+    createdAt: row.created_at,
+  });
+  return vendorAnswer(c, outcome, now);
 });
 
 /** True when this exact PIN is the one that already closed the pass: a retry, not a new guess. */

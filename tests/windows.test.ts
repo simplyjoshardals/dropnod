@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkWindowStart, expiresAt, windowEnd } from "@/shared/windows";
+import { checkWindowStart, expiresAt, lifetimeCoversWindow, windowEnd } from "@/shared/windows";
 
 const H = 3600, DAY = 86400, NOW = 1_800_000_000;
 
@@ -24,5 +24,17 @@ describe("windows", () => {
   it("accepts up to 14 days ahead and rejects beyond", () => {
     expect(checkWindowStart(NOW + 14 * DAY, NOW)).toBeNull();
     expect(checkWindowStart(NOW + 14 * DAY + 1, NOW)).toBe("TOO_FAR");
+  });
+
+  it("covers a window when the pass still exists after it ends", () => {
+    expect(lifetimeCoversWindow(NOW + 2 * H, NOW)).toBe(true);
+    // Made 10 days ago, window 10.5 days ahead: the 21-day cap (day 11) is still after the window's end.
+    expect(lifetimeCoversWindow(NOW + 10.5 * DAY + 2 * H, NOW - 10 * DAY)).toBe(true);
+  });
+  it("does not cover a window that ends after the pass's 21-day cap", () => {
+    // Made 20 days ago, window 10 days ahead: the pass is gone on day 1 from now.
+    expect(lifetimeCoversWindow(NOW + 10 * DAY + 2 * H, NOW - 20 * DAY)).toBe(false);
+    // Exactly at the cap is not enough: the pass must outlive the window.
+    expect(lifetimeCoversWindow(NOW + 21 * DAY, NOW)).toBe(false);
   });
 });
