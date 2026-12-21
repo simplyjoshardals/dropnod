@@ -3,7 +3,7 @@ import { caretAfterSpacing, spacePhoneAsTyped } from "@/shared/phone";
 import { postJson } from "@/lib/client/api";
 import { checkForm, failureMessage, friendlyErrors, pickRequestId, type FormInput } from "@/lib/client/newPass";
 import {
-  readPasses, readVendor, savePass, saveVendor, type SavedPass,
+  readPasses, readVendor, removePass, savePass, saveVendor, type SavedPass,
 } from "@/lib/client/storage";
 
 const NOW = 1_800_000_000;
@@ -179,6 +179,73 @@ describe("storage", () => {
   });
   it("reports failure when there is no storage at all", () => {
     expect(saveVendor({ name: "A", phone: "B" }, null)).toBe(false);
+    expect(removePass("/v/#1", null)).toBe("failed");
+  });
+  it("drops damaged entries and keeps the good ones", () => {
+    const store = memory();
+    const good = pass("/v/#abc_-.v.sig");
+    const damaged = [
+      null,
+      "text",
+      { vendorLink: "/v/#1" },
+      { ...good, buyerName: 7 },
+      { ...good, item: null },
+      { ...good, windowStart: "1" },
+      { ...good, createdAt: null },
+    ];
+    store.setItem("dropnod:passes", JSON.stringify([...damaged, good]));
+    expect(readPasses(store)).toEqual([good]);
+  });
+  it("never returns a link that is not a vendor link on this site", () => {
+    const store = memory();
+    const links = ["javascript:alert(1)", "https://evil.example/v/#1", "//evil.example/v/#1", "/c/#1", "/v/#", "/v/#a b"];
+    store.setItem("dropnod:passes", JSON.stringify(links.map(pass)));
+    expect(readPasses(store)).toEqual([]);
+  });
+  it("removes one pass and leaves the rest in order", () => {
+    const store = memory();
+    for (const link of ["/v/#1", "/v/#2", "/v/#3"]) savePass(pass(link), store);
+    expect(removePass("/v/#2", store)).toBe("removed");
+    expect(readPasses(store).map((p) => p.vendorLink)).toEqual(["/v/#3", "/v/#1"]);
+    expect(removePass("/v/#2", store)).toBe("not-saved");
+  });
+  it("says a removal failed when storage is blocked", () => {
+    expect(removePass("/v/#1", blocked)).toBe("failed");
+  });
+  it("keeps the old list, and says so, when storage is full", () => {
+    const store = memory();
+    savePass(pass("/v/#1"), store);
+    const full = {
+      getItem: store.getItem,
+      setItem: () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+    };
+    expect(savePass(pass("/v/#2"), full)).toBe(false);
+    expect(removePass("/v/#1", full)).toBe("failed");
+    expect(readPasses(full)).toEqual([pass("/v/#1")]);
+  });
+  it("does not count a write that was silently ignored", () => {
+    const store = memory();
+    savePass(pass("/v/#1"), store);
+    expect(savePass(pass("/v/#2"), { getItem: store.getItem, setItem: () => {} })).toBe(false);
+  });
+  it("survives a browser that throws just for touching localStorage", () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    try {
+      expect(readPasses()).toEqual([]);
+      expect(savePass(pass("/v/#1"))).toBe(false);
+      expect(removePass("/v/#1")).toBe("failed");
+    } finally {
+      if (original) Object.defineProperty(globalThis, "localStorage", original);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
   });
 });
 

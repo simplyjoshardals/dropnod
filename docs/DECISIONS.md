@@ -59,6 +59,7 @@
 | 041 | The vendor's three answers: stale screens first, a window the pass can live to see | Accepted |
 | 042 | The vendor's answer screen: plain words, no dialog, the customer told next, one form | Accepted |
 | 043 | Closing a pass: cancel, delivered without the PIN, delete | Accepted |
+| 044 | Saved passes: check on read, forget on delete | Accepted |
 
 ---
 
@@ -635,6 +636,20 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **Consequences.** A vendor can end any pass, but never revive one. A delivery closed without the PIN looks the same to the customer as any other, which is honest about what happened (the parcel arrived) and silent about how the vendor learned of it. The rider's old PIN attempts on a pass closed without the PIN are kept, not cleared.
 
 **Reconsider if** vendors delete open passes by mistake and the customer is left confused (make Delete only available once the pass is finished), or customers ask whether the PIN was used (show them the label), or vendors forget to tell the customer and rider after a cancel (offer a message, as after an answer in 042).
+
+### 044. Saved passes: check on read, forget on delete
+**Status:** Accepted (T5.1). **Where:** `lib/client/storage.ts`, `app/v/VendorScreen.tsx`.
+
+**Context.** The logbook (T5.2) will turn saved entries into links. What sits in `localStorage` can be old, damaged or edited by hand, and a private link should not stay on a device after its pass is deleted.
+
+**Decisions.**
+- **Every field is checked on read.** A bad entry is dropped and the good ones stay. Dropped entries are gone for good at the next save or removal.
+- **Only `/v/#…` is a link.** Another site or a `javascript:` address is never returned.
+- **Deleting a pass removes it from the device.** If storage refuses, the screen still says "Pass deleted".
+- **A removal has three answers** (`removed`, `not-saved`, `failed`), so the logbook can tell "nothing to do" from "could not".
+- **A save counts only if the same text can be read back.**
+
+**Consequences.** A change to the shape of `SavedPass` or to the link format must keep old entries readable, or they disappear from the logbook.
 
 ## Changes of mind
 

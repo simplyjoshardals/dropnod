@@ -283,7 +283,7 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 - **Cancelled or delivered cards:** same expiry as others.
 - **Lead withdrawal:** "Stop contacting me" on the vendor page deletes the row. The privacy notice gives a contact for later requests.
 - **No orphans:** there are no child rows or files.
-- **Device data:** the vendor page removes unavailable cards from `localStorage`.
+- **Device data:** deleting a pass removes it from `localStorage` (T5.1). Removing cards that are unavailable for other reasons, such as expiry, is part of the logbook (T5.2).
 - **History:** deleted rows can be restored with D1 Time Travel for 7 days on Free. If you ever restore, run the purge immediately.
 
 ## 6. Migrations and seed data

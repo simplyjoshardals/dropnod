@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHECK_MESSAGE, RiderBlock } from "@/components/RiderBlock";
@@ -129,7 +129,7 @@ describe("RiderBlock: after a save", () => {
     expect(screen.getByRole("link", { name: "Call Kola" })).toBeTruthy();
     expect(screen.queryByText("Musa")).toBeNull();
     // Focus moves to the confirmation, since the Save button is gone.
-    expect(document.activeElement).toBe(status);
+    await waitFor(() => expect(document.activeElement).toBe(status));
     // The WhatsApp button goes to the NEW rider's number, with the NEW link in the message.
     const href = screen.getByRole("link", { name: "Send to Kola" }).getAttribute("href") ?? "";
     expect(href.startsWith("https://wa.me/2348023334444?text=")).toBe(true);

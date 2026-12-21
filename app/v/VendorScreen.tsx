@@ -7,6 +7,7 @@ import { PassDeleted } from "@/components/PassDeleted";
 import { StaleBar } from "@/components/StaleBar";
 import { VendorPass, VendorSkeleton } from "@/components/VendorPass";
 import { saveRider } from "@/lib/client/rider";
+import { removePass } from "@/lib/client/storage";
 import { approveNewTime, declineNewTime, moveTime } from "@/lib/client/vendorAnswer";
 import { cancelDelivery, deletePass, deliverWithoutPin } from "@/lib/client/vendorClose";
 import { useCard } from "@/lib/client/useCard";
@@ -57,7 +58,12 @@ export function VendorScreen() {
             }}
             refreshed={refreshed}
             onCard={replace}
-            onDeleted={() => setDeleted(true)}
+            onDeleted={() => {
+              // The private link and the customer's name should not outlive the pass on this device. If storage
+              // refuses, the vendor still sees "Pass deleted": the pass is gone from the server either way.
+              removePass(state.card.links.vendor);
+              setDeleted(true);
+            }}
             onReload={retry}
           />
         </>

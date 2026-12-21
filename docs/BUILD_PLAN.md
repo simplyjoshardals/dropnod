@@ -169,8 +169,8 @@ Many actions, familiar work.
 
 Low risk.
 
-- [ ] **T5.1 Saved passes** (1h)
-  - Build: Safe `localStorage` wrapper for vendor links
+- [x] **T5.1 Saved passes** (1h)
+  - Build: Safe `localStorage` wrapper for vendor links: saved entries checked on read, one pass can be removed, and deleting a pass removes it from the device
   - Done when: Blocked storage does not break the app
   - Depends on: T1.5
 - [ ] **T5.2 Logbook screen** (2h)
