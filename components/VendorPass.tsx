@@ -1,9 +1,10 @@
 "use client";
 
 import { NavigationArrowIcon } from "@phosphor-icons/react/dist/ssr";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AnswerBlock, AnswerFollowUp, ChangeTimeBlock, type Followed } from "@/components/AnswerBlock";
 import { Barrier } from "@/components/Barrier";
+import { CloseBlock, DeleteBlock } from "@/components/CloseBlock";
 import { ContactBlock } from "@/components/ContactBlock";
 import { LinkButton } from "@/components/LinkButton";
 import { PassBlock } from "@/components/PassBlock";
@@ -14,6 +15,7 @@ import { directionsUrl } from "@/lib/client/maps";
 import type { RiderDetails, RiderOutcome } from "@/lib/client/rider";
 import { firstName } from "@/lib/client/share";
 import type { VendorAnswers } from "@/lib/client/vendorAnswer";
+import type { VendorCloses } from "@/lib/client/vendorClose";
 import { restingBarrier } from "@/shared/barrier";
 import type { VendorCard } from "@/shared/card";
 import { formatDay, formatTime, formatWindow } from "@/shared/lagos";
@@ -63,9 +65,9 @@ export function vendorVerdict(card: VendorCard): Verdict {
 
 /**
  * The vendor's view of one pass: it shows the pass, answers a new time or changes the time, adds or swaps the rider,
- * and sends the links again. The other actions (cancel, close without a PIN) come in later tasks. `links` are full
- * addresses, ready to send. `saveRider` and `answers` make the calls; `onCard` puts a newer card on screen; `onReload`
- * loads the real state again. `refreshed` counts the times the pass was read from the server again: the next step
+ * sends the links again, and ends the pass: cancel it, close it without the PIN, or delete it. `links` are full
+ * addresses, ready to send. `saveRider`, `answers` and `closes` make the calls; `onCard` puts a newer card on screen;
+ * `onDeleted` says the pass is gone; `onReload` loads the real state again. `refreshed` counts the times the pass was read from the server again: the next step
  * shown after an answer is dropped then, since the customer may have answered it by now.
  */
 export function VendorPass({
@@ -73,16 +75,20 @@ export function VendorPass({
   links,
   saveRider,
   answers,
+  closes,
   refreshed,
   onCard,
+  onDeleted,
   onReload,
 }: {
   card: VendorCard;
   links: ShareLinks;
   saveRider: (version: number, rider: RiderDetails) => Promise<RiderOutcome>;
   answers: VendorAnswers;
+  closes: VendorCloses;
   refreshed: number;
   onCard: (card: VendorCard) => void;
+  onDeleted: () => void;
   onReload: () => void;
 }) {
   // What the vendor's last answer was, so telling the customer comes first. Opening a form clears it, and so does
@@ -101,6 +107,24 @@ export function VendorPass({
   const verdict = vendorVerdict(card);
   const buyer = firstName(card.buyerName);
   const open = card.status !== "DELIVERED" && card.status !== "CANCELLED";
+
+  // After the pass is cancelled or closed, the buttons that were pressed are gone: focus goes to the new verdict.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [closedTick, setClosedTick] = useState(0);
+  useEffect(() => {
+    if (closedTick > 0) heading.current?.focus();
+  }, [closedTick]);
+  const closing = {
+    closes,
+    onClosed: (next: VendorCard) => {
+      onCard(next);
+      setClosedTick((tick) => tick + 1);
+    },
+    onChanged: (next: VendorCard) => wiring.onFollow("changed", next),
+    onReload,
+  };
+  // A locked PIN means only the vendor can close the pass, so closing it comes first, under the barrier.
+  const locked = open && card.status === "CONFIRMED" && card.pinLocked;
   const map = directionsUrl(card.lat, card.lng);
   const hasDirections = Boolean(card.landmark || card.gateCode || card.instruction || map);
   // Whether the link was opened only matters while the delivery can still happen.
@@ -130,6 +154,7 @@ export function VendorPass({
     <article className="overflow-hidden rounded-pass border-2 border-ink bg-ground">
       <VerdictHeader
         verdict={verdict}
+        headingRef={heading}
         passNo={card.passNo}
         small={`${card.item} for ${card.buyerName}${showTime ? ` · ${sentence(whenText(card))}` : ""}`}
       />
@@ -139,6 +164,8 @@ export function VendorPass({
       </div>
 
       {open && followed && <AnswerFollowUp key={followed.id} followed={followed} card={card} links={links} />}
+
+      {locked && <CloseBlock card={card} {...closing} />}
 
       <AnswerBlock card={card} {...wiring} />
 
@@ -180,6 +207,10 @@ export function VendorPass({
           <ShareButtons card={card} links={links} now={card.serverNow} showOwn={false} />
         </PassBlock>
       )}
+
+      {open && !locked && <CloseBlock card={card} {...closing} />}
+
+      <DeleteBlock card={card} closes={closes} open={open} onDeleted={onDeleted} onChanged={closing.onChanged} onReload={onReload} />
     </article>
   );
 }

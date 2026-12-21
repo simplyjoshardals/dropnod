@@ -5,6 +5,8 @@ const base =
 const variants = {
   primary: "bg-ink text-ground",
   secondary: "border-2 border-ink text-ink",
+  /** Ends something for good (cancel, delete). The stop colour, as on a verdict. */
+  danger: "bg-stop text-on-stop",
 };
 
 /** The look shared by buttons and links that look like buttons. */

@@ -11,6 +11,8 @@
 | Local development with a static export | Rewrite `/api` only in development | ARCHITECTURE |
 | Window changes affect expiry | Recompute `expires_at`, clear reschedule fields | This file |
 | An old pass moved far ahead could be deleted before its window | Refuse a window the pass would not live to see (`TOO_OLD`) | This file, DATA_MODEL |
+| `DELETE /api/card` had no answer shape, and there is no card left to return | `200 { "deleted": true }`; a retry is `GONE` | This file |
+| A cancelled or no-PIN pass could still carry the customer's request for a new time | Cancel and no-PIN delivery clear both request fields, as the window changes do | This file, DATA_MODEL |
 
 ## 2. Requests
 
@@ -82,7 +84,7 @@ A successful answer is the customer's card. The rider's pass shows DO NOT LEAVE 
 | `card_created` | A new card is really made, never on a repeat. |
 | `buyer_opened` | The customer's first open (the `seen` call that sets `buyer_seen_at`). |
 | `buyer_responded` | A pass leaves `AWAITING_BUYER` through a yes or a new-time request. Asking for a new time after confirming is not a second response. |
-| `delivered` | The PIN delivery that really closes the pass (not a repeat of the same PIN). |
+| `delivered` | The PIN delivery that really closes the pass (not a repeat of the same PIN, and never a delivery the vendor closed without the PIN). |
 | `growth_click` | Not written yet (T6.3). |
 
 **Delivering (`POST /api/card/deliver`).** Rider token only (customer or vendor get `FORBIDDEN`; a replaced, wrong or missing rider link gets `GONE`). The body is `{ "pin": "0000" }`, exactly four digits, checked before anything else, so a badly typed PIN never spends a try (`INVALID_INPUT`). No `version` is sent. In order:
@@ -121,6 +123,18 @@ A successful answer is the vendor's card (the same fields as `GET`). Its `links.
 5. If nothing matched, the card is read again, as above.
 
 A successful answer from all three is the vendor's card (the same fields as `GET`). The rider's link, the PIN, the PIN tries and the saved directions do not change. Sending the same request twice gives `CONFLICT` the second time, and that card already holds the answer, so the screen counts it as saved. No daily count is written.
+
+**Closing a pass (`POST /api/card/cancel`, `POST /api/card/delivered-no-pin` and `DELETE /api/card`).** Vendor token only (customer or rider get `FORBIDDEN`; a wrong or missing link gets `GONE`). The bodies are `{ "version": n }` for cancel and delete and `{ "version": n, "reason": string }` for the no-PIN delivery; fields not listed here (`status`, the PIN, `deliveredVia`) are ignored. For cancel and no-PIN delivery, in order:
+
+1. The body is checked. A missing, blank or over-200-character `reason` gives `INVALID_INPUT` with `fields.reason` ("Say why you are closing this without the PIN." or "Use 200 characters or fewer."), and nothing is saved. The reason is trimmed.
+2. A `version` that is not the card's current one gives `CONFLICT` (409) with the fresh vendor card in `card`, whatever the status is now, and nothing is saved. This comes before the status check, as in the three T4.4 answers.
+3. The status must be open (`AWAITING_BUYER`, `CONFIRMED` or `RESCHEDULE_REQUESTED`: `cancel` and `deliverWithoutPin` in `shared/status.ts`), or `NOT_ALLOWED` (409). A delivered or cancelled pass never changes.
+4. One `UPDATE` does the work, and it only matches if the `version` is still the one the vendor saw and the pass is still open. **Cancel** sets `CANCELLED`. **No-PIN delivery** sets `DELIVERED`, `delivered_at`, `delivered_via = 'NO_PIN'` and `no_pin_reason` together, as the table's `CHECK`s require. Both clear `reschedule_start` and `reschedule_note`, and add one to `version`. The PIN, the PIN tries (a locked pass can be closed), the window, the directions and the rider's link do not change.
+5. If nothing matched, the card is read again. A different `version` gives `CONFLICT` with the fresh vendor card; anything else is `NOT_ALLOWED`.
+
+A successful answer is the vendor's card (the same fields as `GET`): status `CANCELLED`, or `DELIVERED` with `delivered: { at, via: 'NO_PIN', reason }`. Sending the same request twice gives `CONFLICT` the second time, and that card already holds the answer, so the screen counts it as saved. The customer's and the rider's cards show `CANCELLED` or `DELIVERED` as for any other close: **the reason and the word "without PIN" are the vendor's alone**. After a no-PIN delivery the rider's PIN is `NOT_ALLOWED` and spends no try. Nobody is messaged: the customer and the rider see the change when their pages next ask. No daily count is written.
+
+**Deleting (`DELETE /api/card`).** In any status, delivered and cancelled included. After the same `version` check as above, one `DELETE ... WHERE id = ? AND version = ?` removes the row, and the answer is `200 { "deleted": true }` (there is no card to return). All three links stop working at once: every later call, from any role, is `GONE`, so a retry after a lost reply is `GONE`, and the screen counts that as deleted. A `version` that is not current gives `CONFLICT` with the fresh vendor card and the pass stays. A pass still open when it is deleted leaves the customer and the rider on an unavailable link with no explanation, so the vendor's screen warns first (T4.5 screen).
 
 **Retries from the form:** the browser makes `requestId` once and reuses it only while the details are unchanged. If the vendor edits anything after a failed send, a new `requestId` is made, because the server answers a repeated id with the original card and would silently drop the edit. The browser gives up after 10 seconds (`TIMEOUT`) and treats a failed fetch as `OFFLINE`.
 

@@ -311,6 +311,73 @@ export async function changeWindow(db: D1Database, id: string, input: WindowAnsw
   return answered(db, id, input.version, update.meta.changes === 1);
 }
 
+/**
+ * The vendor cancels the delivery. One UPDATE on any open pass: the status becomes CANCELLED (final) and any
+ * request for a new time is cleared, so a cancelled pass never carries a request. The PIN, the PIN tries, the
+ * window and the directions are not touched. If nothing matched, the card is read again to say why.
+ */
+export async function cancelCard(db: D1Database, id: string, input: { version: number }): Promise<VendorAnswer> {
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'CANCELLED',
+              reschedule_start = NULL,
+              reschedule_note = NULL,
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?1 AND version = ?2
+          AND status IN ('AWAITING_BUYER', 'CONFIRMED', 'RESCHEDULE_REQUESTED')`,
+    )
+    .bind(id, input.version)
+    .run();
+  return answered(db, id, input.version, update.meta.changes === 1);
+}
+
+/**
+ * The vendor closes an open pass as delivered without the PIN, and says why. One UPDATE: DELIVERED, the time,
+ * `delivered_via = 'NO_PIN'` and the reason are written together (the table's CHECKs refuse one without the
+ * others), and any request for a new time is cleared. The PIN and the PIN tries stay as they were.
+ */
+export async function markDeliveredNoPin(
+  db: D1Database,
+  id: string,
+  input: { version: number; reason: string },
+): Promise<VendorAnswer> {
+  const update = await db
+    .prepare(
+      `UPDATE cards
+          SET status = 'DELIVERED',
+              delivered_at = unixepoch(),
+              delivered_via = 'NO_PIN',
+              no_pin_reason = ?1,
+              reschedule_start = NULL,
+              reschedule_note = NULL,
+              version = version + 1,
+              updated_at = unixepoch()
+        WHERE id = ?2 AND version = ?3
+          AND status IN ('AWAITING_BUYER', 'CONFIRMED', 'RESCHEDULE_REQUESTED')`,
+    )
+    .bind(input.reason, id, input.version)
+    .run();
+  return answered(db, id, input.version, update.meta.changes === 1);
+}
+
+/**
+ * The vendor deletes the pass, whatever its status. One DELETE that only matches the version the vendor saw,
+ * so a screen that is out of date cannot remove a pass that has changed. All three links stop working at once,
+ * since the row they point at is gone. If nothing matched, the card is read again to say why.
+ */
+export async function deleteCard(
+  db: D1Database,
+  id: string,
+  input: { version: number },
+): Promise<{ result: "deleted" | "conflict" | "gone"; card: CardRow | null }> {
+  const removed = await db.prepare("DELETE FROM cards WHERE id = ?1 AND version = ?2").bind(id, input.version).run();
+  if (removed.meta.changes === 1) return { result: "deleted", card: null };
+  const card = await getCardRow(db, id);
+  return card ? { result: "conflict", card } : { result: "gone", card: null };
+}
+
 /** Reads the card again after a vendor UPDATE. A newer version means the vendor's screen is out of date; anything else is a rule. */
 async function answered(db: D1Database, id: string, version: number, saved: boolean): Promise<VendorAnswer> {
   const card = await getCardRow(db, id);

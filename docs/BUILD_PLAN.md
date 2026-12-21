@@ -158,7 +158,7 @@ Many actions, familiar work.
   - Build: Three endpoints, expiry recomputed, reschedule fields cleared; and on `/v/#` the vendor's buttons for them: under "Time they asked for", Approve, "Set another time" (day and window picker) and "Keep the old time"; "Change time" on a pass with no request; notices for conflict, not allowed, a time that has passed, a pass too old for the time, offline and slow; after any answer, a block that says what holds now and sends the customer the news
   - Done when: Statuses follow the table in DATA_MODEL.md; a reschedule stops the rider, the vendor approves it, and the rider can deliver; a stale screen gets the conflict notice
   - Depends on: T4.1, T4.3
-- [ ] **T4.5 Cancel, delete, no-PIN delivery** (2h)
+- [x] **T4.5 Cancel, delete, no-PIN delivery** (2h)
   - Build: Endpoints and confirm dialogs
   - Done when: Delivery without PIN needs a reason and is labelled
   - Depends on: T4.1

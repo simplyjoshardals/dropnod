@@ -116,7 +116,7 @@ CREATE TABLE daily_counts (
 | Reschedule requested | Decline, or set another window | Vendor | Awaiting |
 | Awaiting, Confirmed | Change window | Vendor | Awaiting |
 | Confirmed | Enter correct PIN | Rider | Delivered |
-| Any open status | Mark delivered without PIN | Vendor | Delivered |
+| Any open status | Mark delivered without PIN (a reason is required) | Vendor | Delivered |
 | Any open status | Cancel | Vendor | Cancelled |
 
 Delivered and Cancelled are final. The table is code in `shared/status.ts` (`nextStatus`, `canAct`), and the Worker must use it rather than repeat the rules in SQL.
@@ -218,6 +218,21 @@ SET status='AWAITING_BUYER', window_start=?1, window_end=?2, expires_at=?3,
     reschedule_start=NULL, reschedule_note=NULL, version=version+1, updated_at=unixepoch()
 WHERE id=?4 AND version=?5 AND status IN ('AWAITING_BUYER','CONFIRMED','RESCHEDULE_REQUESTED');
 
+-- Vendor cancels (built in T4.5: worker/db/cards.ts); the request, if any, is cleared
+UPDATE cards
+SET status='CANCELLED', reschedule_start=NULL, reschedule_note=NULL,
+    version=version+1, updated_at=unixepoch()
+WHERE id=?1 AND version=?2 AND status IN ('AWAITING_BUYER','CONFIRMED','RESCHEDULE_REQUESTED');
+
+-- Vendor closes without the PIN (built in T4.5: worker/db/cards.ts); the reason is required (see the CHECKs above)
+UPDATE cards
+SET status='DELIVERED', delivered_at=unixepoch(), delivered_via='NO_PIN', no_pin_reason=?1,
+    reschedule_start=NULL, reschedule_note=NULL, version=version+1, updated_at=unixepoch()
+WHERE id=?2 AND version=?3 AND status IN ('AWAITING_BUYER','CONFIRMED','RESCHEDULE_REQUESTED');
+
+-- Vendor deletes the pass, any status (built in T4.5: worker/db/cards.ts); all three links stop working
+DELETE FROM cards WHERE id=?1 AND version=?2;
+
 -- Rider PIN, step 1: spend an attempt before comparing (built in T3.2: worker/db/cards.ts)
 UPDATE cards SET pin_attempts = pin_attempts + 1
 WHERE id=?1 AND rider_version=?2 AND pin_attempts < 5
@@ -264,7 +279,7 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 
 - **Cron, hourly:** `DELETE FROM cards WHERE expires_at <= unixepoch();`
 - **Before the cron runs:** expired cards are already rejected by `authorize`.
-- **Vendor deletes a card early:** `DELETE FROM cards WHERE id=?1;` All three links stop working.
+- **Vendor deletes a card early:** `DELETE FROM cards WHERE id=?1 AND version=?2;` (T4.5, any status). All three links stop working.
 - **Cancelled or delivered cards:** same expiry as others.
 - **Lead withdrawal:** "Stop contacting me" on the vendor page deletes the row. The privacy notice gives a contact for later requests.
 - **No orphans:** there are no child rows or files.
@@ -309,7 +324,7 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 
 - [x] Change the card ID in A's token to B's: rejected.
 - [x] Change `.c.` to `.v.` in a buyer token: rejected. *(covered by `tests/worker/card.test.ts` (T2.1 read) and `tokens.test.ts`)*
-- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; `PUT /rider` (T4.2) with customer and rider tokens is rejected; `reschedule` (T4.3) with vendor and rider tokens is rejected; `reschedule/approve`, `reschedule/decline` and `PUT /window` (T4.4) with customer and rider tokens are rejected; the other actions arrive in T4.5)*
+- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; `PUT /rider` (T4.2) with customer and rider tokens is rejected; `reschedule` (T4.3) with vendor and rider tokens is rejected; `reschedule/approve`, `reschedule/decline` and `PUT /window` (T4.4) with customer and rider tokens are rejected; `cancel`, `delivered-no-pin` and `DELETE /api/card` (T4.5) with customer and rider tokens are rejected; the only action left is the opt-in withdrawal (`/contact`, T6.2))*
 - [x] Rider response JSON contains no `delivery_pin` or `vendor_phone`. *(covered (T2.1))*
 - [x] Buyer response contains no buyer or vendor link, and no `buyer_phone`. *(covered (T2.1))*
 - [ ] A card without a buyer phone saves, and the rider page shows no call button.
@@ -317,7 +332,7 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 - [x] Five wrong PINs, then the correct one: still locked. *(covered (T3.2))*
 - [x] Send 20 wrong PINs in parallel: at most 5 are checked. *(covered (T3.2), in the tests and against a local Worker with 20 parallel requests)*
 - [ ] Add `"status":"DELIVERED"` to a buyer request: rejected. *(partly: on `confirm` (T2.3) and `reschedule` (T4.3) the extra fields are ignored and the status stays as it should)*
-- [ ] Save with an old `version`: conflict, nothing overwritten. *(partly: `confirm` (T2.3), `reschedule` (T4.3), `PUT /rider` (T4.2), and the three T4.4 answers; the other vendor saves arrive in T4.5)*
+- [x] Save with an old `version`: conflict, nothing overwritten. *(covered: `confirm` (T2.3), `reschedule` (T4.3), `PUT /rider` (T4.2), the three T4.4 answers, and `cancel`, `delivered-no-pin` and `DELETE` (T4.5))*
 - [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen was built in T2.2)*
 - [ ] Open all three pages without acting: status unchanged. *(API side covered (T2.1): a read changes nothing; the pages arrive later)*
 - [ ] Run the cron: expired cards go, others and leads stay.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  confirmSchema, createCardSchema, deliverSchema, fieldErrors, noPinSchema, rescheduleSchema, riderSchema,
+  confirmSchema, createCardSchema, deliverSchema, fieldErrors, NO_PIN_REASON_MESSAGE, noPinSchema, rescheduleSchema, riderSchema,
 } from "@/shared/schemas";
 
 const valid = {
@@ -106,8 +106,20 @@ describe("other bodies", () => {
     expect(riderSchema.safeParse({ version: 1, riderName: "Musa", riderPhone: "x" }).success).toBe(false);
     expect(riderSchema.parse({ version: 1, riderName: "Musa", riderPhone: "+2348031234567" }).riderPhone).toBe("2348031234567");
   });
-  it("no-PIN delivery needs a reason", () => {
+  it("no-PIN delivery needs a reason, asked for in plain words", () => {
     expect(noPinSchema.safeParse({ version: 1, reason: " " }).success).toBe(false);
+    for (const bad of [{ version: 1 }, { version: 1, reason: "" }, { version: 1, reason: "  " }, { version: 1, reason: 7 }]) {
+      const parsed = noPinSchema.safeParse(bad);
+      expect(parsed.success).toBe(false);
+      if (!parsed.success) expect(fieldErrors(parsed.error)).toEqual({ reason: NO_PIN_REASON_MESSAGE });
+    }
+  });
+  it("no-PIN reason is trimmed and held to 200 characters", () => {
+    expect(noPinSchema.parse({ version: 1, reason: "  Left with security  " }).reason).toBe("Left with security");
+    expect(noPinSchema.safeParse({ version: 1, reason: "x".repeat(200) }).success).toBe(true);
+    const long = noPinSchema.safeParse({ version: 1, reason: "x".repeat(201) });
+    expect(long.success).toBe(false);
+    if (!long.success) expect(fieldErrors(long.error)).toEqual({ reason: "Use 200 characters or fewer." });
   });
   it("PIN is exactly four digits", () => {
     for (const bad of ["123", "12345", "12a4", "", " 123"]) expect(deliverSchema.safeParse({ pin: bad }).success, bad).toBe(false);

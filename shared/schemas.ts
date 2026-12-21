@@ -78,7 +78,16 @@ export const rescheduleSchema = z
 export const riderSchema = z.object({ version, riderName: text(60), riderPhone: phone });
 export const windowSchema = z.object({ version, windowStart });
 export const versionOnlySchema = z.object({ version });
-export const noPinSchema = z.object({ version, reason: text(200) });
+export const NO_PIN_REASON_MESSAGE = "Say why you are closing this without the PIN.";
+// The reason is what makes a delivery without the PIN honest, so a blank one is refused in plain words.
+export const noPinSchema = z.object({
+  version,
+  reason: z
+    .string({ error: NO_PIN_REASON_MESSAGE })
+    .trim()
+    .min(1, NO_PIN_REASON_MESSAGE)
+    .max(200, "Use 200 characters or fewer."),
+});
 export const deliverSchema = z.object({
   pin: z.string().regex(/^\d{4}$/, "The PIN is 4 digits."),
 });

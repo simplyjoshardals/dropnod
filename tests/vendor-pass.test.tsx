@@ -2,8 +2,10 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import "./helpers/dialog";
 import { VendorPass, vendorVerdict } from "@/components/VendorPass";
 import { ANSWER_MESSAGES, type AnswerOutcome, type VendorAnswers } from "@/lib/client/vendorAnswer";
+import type { VendorCloses } from "@/lib/client/vendorClose";
 import type { VendorCard } from "@/shared/card";
 
 afterEach(cleanup);
@@ -23,8 +25,25 @@ const noAnswers: VendorAnswers = {
   decline: async () => ({ kind: "reload" }),
   move: async () => ({ kind: "reload" }),
 };
+const noCloses: VendorCloses = {
+  cancel: async () => ({ kind: "reload" }),
+  deliverNoPin: async () => ({ kind: "reload" }),
+  remove: async () => ({ kind: "reload" }),
+};
 const show = (over: Partial<VendorCard> = {}) =>
-  render(<VendorPass card={card(over)} links={links} saveRider={async () => ({ kind: "reload" })} answers={noAnswers} refreshed={0} onCard={() => {}} onReload={() => {}} />);
+  render(
+    <VendorPass
+      card={card(over)}
+      links={links}
+      saveRider={async () => ({ kind: "reload" })}
+      answers={noAnswers}
+      closes={noCloses}
+      refreshed={0}
+      onCard={() => {}}
+      onDeleted={() => {}}
+      onReload={() => {}}
+    />,
+  );
 const word = (over: Partial<VendorCard>) => {
   const v = vendorVerdict(card(over));
   return `${v.word}/${v.tone}`;
@@ -244,7 +263,7 @@ describe("VendorPass: answering a new time and changing the time", () => {
   function Screen({ start, approve, refreshed = 0 }: { start: Partial<VendorCard>; approve?: () => Promise<AnswerOutcome>; refreshed?: number }) {
     const [current, setCurrent] = useState(card(start));
     const answers: VendorAnswers = { ...noAnswers, approve: approve ?? noAnswers.approve };
-    return <VendorPass card={current} links={links} saveRider={async () => ({ kind: "reload" })} answers={answers} refreshed={refreshed} onCard={setCurrent} onReload={() => {}} />;
+    return <VendorPass card={current} links={links} saveRider={async () => ({ kind: "reload" })} answers={answers} closes={noCloses} refreshed={refreshed} onCard={setCurrent} onDeleted={() => {}} onReload={() => {}} />;
   }
 
   it("after an answer, puts telling the customer first, and drops it when a form opens", async () => {
@@ -292,7 +311,7 @@ describe("VendorPass: the next step after an answer does not outlive what it say
   function Screen({ refreshed, approve }: { refreshed: number; approve: () => Promise<AnswerOutcome> }) {
     const [current, setCurrent] = useState(card(asked));
     const answers: VendorAnswers = { approve, decline: async () => ({ kind: "reload" }), move: async () => ({ kind: "reload" }) };
-    return <VendorPass card={current} links={links} saveRider={async () => ({ kind: "reload" })} answers={answers} refreshed={refreshed} onCard={setCurrent} onReload={() => {}} />;
+    return <VendorPass card={current} links={links} saveRider={async () => ({ kind: "reload" })} answers={answers} closes={noCloses} refreshed={refreshed} onCard={setCurrent} onDeleted={() => {}} onReload={() => {}} />;
   }
   const saved = async (): Promise<AnswerOutcome> => ({ kind: "saved", card: approved });
 

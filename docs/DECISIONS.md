@@ -58,6 +58,7 @@
 | 040 | Asking for a new time: a request and not a change, and a repeat is not an error | Accepted |
 | 041 | The vendor's three answers: stale screens first, a window the pass can live to see | Accepted |
 | 042 | The vendor's answer screen: plain words, no dialog, the customer told next, one form | Accepted |
+| 043 | Closing a pass: cancel, delivered without the PIN, delete | Accepted |
 
 ---
 
@@ -608,6 +609,32 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **Reconsider if** vendors often approve without sending the message (make the send part of the answer, or add a prompt), or "That pass is too old for that time" turns up often (offer to make a new pass from this one).
 
 ---
+
+### 043. Closing a pass: cancel, delivered without the PIN, delete
+**Status:** Accepted (T4.5). **Where:** `POST /api/card/cancel`, `POST /api/card/delivered-no-pin`, `DELETE /api/card` (`worker/routes/card.ts`; `cancelCard`, `markDeliveredNoPin`, `deleteCard` in `worker/db/cards.ts`), `noPinSchema` in `shared/schemas.ts`, `lib/client/vendorClose.ts`, `components/CloseBlock.tsx`, `components/Dialog.tsx`, BACKEND_CONTRACT, DATA_MODEL §3, DESIGN.md (`/v/#` as built in T4.5).
+
+**Context.** Some passes can never close the usual way: a locked PIN (036), a customer who never replies (037), a delivery that is called off, or a pass the vendor simply wants gone. Only the vendor can end these, and each ending is final or erases data, so each must be exact, and a closing without the PIN must be honest about it.
+
+**Decision.**
+- **Cancel and no-PIN delivery are one `UPDATE` each,** with the status moves taken from `shared/status.ts` (`cancel`, `deliverWithoutPin`) and the guards repeated in the SQL (`version`, and the open statuses), as for the rider swap (039) and the answers of 041. The SQL alone refuses to touch a finished pass, so two requests that race cannot change a pass twice.
+- **A stale `version` is answered first,** with `CONFLICT` and the fresh card, before the status check (041). A vendor whose screen shows an open pass that the rider has just closed is told it changed, not that the action is gone.
+- **A repeat is `CONFLICT`, not success,** as for 039 and 041. The screen counts it as saved when the fresh card already holds the answer (cancelled; delivered without the PIN with this reason).
+- **Both clear the customer's request for a new time.** The contract did not say. Without it a cancelled or closed pass would still carry a request, and the serializers return `reschedule` whenever either field is set.
+- **The reason is required, trimmed and at most 200 characters,** checked before anything else and refused in plain words ("Say why you are closing this without the PIN."). The schema's default "Required" is not the voice of the product (DESIGN.md §7). The reason, the time and `delivered_via = 'NO_PIN'` are written in the same `UPDATE`, which the table's `CHECK`s demand.
+- **The label is the vendor's alone.** The vendor's card carries `delivered.via` and the reason (038); the customer and the rider see a plain DELIVERED, as the contract's serializers were already written. The reason is the vendor's own note to themselves, not a message to the customer.
+- **A no-PIN close is not counted** in `daily_counts.delivered`, which counts deliveries the PIN really closed.
+- **The rider is stopped, not told.** After a cancel or a no-PIN close, `deliver` gives `NOT_ALLOWED` and spends no try (the status is no longer confirmed). The rider's page shows the new state when it next asks (035). Nobody is messaged: the Worker cannot, and the vendor can already reach both.
+- **Delete works in any status.** One `DELETE` that only matches the version the vendor saw. The answer is `{ "deleted": true }`. All three links stop working at once, the vendor's too, so a retry after a lost reply is `GONE` and the screen counts that as deleted. A pass that expired before the retry is also `GONE`, and says the same: either way it is gone.
+- **Deleting an open pass leaves the customer and the rider on "This link is not working",** with no word of why. The screen must warn the vendor first, and point to Cancel, which tells them.
+- **The calls reuse the outcomes of `vendorAnswer.ts`** (`saved`, `changed`, `reload`, `invalid`, `failed`); a delete has its own, since it has no card to show (`deleted`).
+- **Every one of the three asks first, in a `Dialog`.** 042 kept the answers free of dialogs because they can be corrected; these cannot. The no-PIN close is a form in a dialog (the reason box), so `Dialog` is now "for ending a pass", not "for cancel and delete only" (DESIGN.md amended). The safe button takes focus in the cancel and delete dialogs, so Enter does not end a pass by accident; the reason box takes focus in the other. Esc and a tap outside close a dialog unless a send is under way.
+- **The block sits last, except when the PIN is locked.** A locked pass can only be closed by the vendor (036), so "Close this pass" moves up under the barrier and "Mark as delivered" is the solid button. Delete is a block of its own, always last, on open and finished passes alike, so the two ways of ending a pass do not look like one choice. It is an outlined button: on an open pass two solid red buttons in a row weighed the page down, and the rarest action should be the quietest. The dialog's confirm button is the solid red.
+- **A deleted pass is its own end state** ("Pass deleted"), not "This link is not working": the vendor chose it, and the unavailable screen would read as a fault. It stays after the tab comes back into view.
+- **Focus goes to the new verdict** after a cancel or a no-PIN close, as after a rider's delivery, since the pressed buttons have gone.
+
+**Consequences.** A vendor can end any pass, but never revive one. A delivery closed without the PIN looks the same to the customer as any other, which is honest about what happened (the parcel arrived) and silent about how the vendor learned of it. The rider's old PIN attempts on a pass closed without the PIN are kept, not cleared.
+
+**Reconsider if** vendors delete open passes by mistake and the customer is left confused (make Delete only available once the pass is finished), or customers ask whether the PIN was used (show them the label), or vendors forget to tell the customer and rider after a cancel (offer a message, as after an answer in 042).
 
 ## Changes of mind
 

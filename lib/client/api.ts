@@ -58,7 +58,7 @@ export function createCard(body: unknown, options?: Parameters<typeof postJson>[
  * (the address part after # is not sent anywhere, and headers are not written to our server logs).
  */
 export function authed<T>(
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   token: string,
   options: { body?: unknown; timeoutMs?: number; fetchImpl?: typeof fetch } = {},

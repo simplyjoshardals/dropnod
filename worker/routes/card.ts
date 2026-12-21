@@ -1,14 +1,25 @@
 import { Hono, type Context } from "hono";
-import { confirmSchema, deliverSchema, rescheduleSchema, riderSchema, versionOnlySchema, windowSchema } from "../../shared/schemas";
+import {
+  confirmSchema,
+  deliverSchema,
+  noPinSchema,
+  rescheduleSchema,
+  riderSchema,
+  versionOnlySchema,
+  windowSchema,
+} from "../../shared/schemas";
 import { isFinal, MAX_PIN_TRIES, nextStatus } from "../../shared/status";
 import { checkWindowStart, lifetimeCoversWindow, WINDOW_MESSAGES, windowEnd } from "../../shared/windows";
 import {
   approveReschedule,
+  cancelCard,
   changeWindow,
   confirmCard,
   declineReschedule,
+  deleteCard,
   getCardRow,
   hasLead,
+  markDeliveredNoPin,
   markDeliveredWithPin,
   requestReschedule,
   spendPinAttempt,
@@ -264,6 +275,60 @@ card.put("/window", async (c) => {
     createdAt: row.created_at,
   });
   return vendorAnswer(c, outcome, now);
+});
+
+// POST /api/card/cancel: the vendor cancels the delivery. Vendor link only. Any open pass.
+// The customer sees Cancelled and the rider sees DO NOT LEAVE the next time their page asks. A stale `version` gets
+// CONFLICT with the fresh vendor card, whatever the status is now, before anything else is checked (as in T4.4).
+card.post("/cancel", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, versionOnlySchema);
+  if ("response" in body) return body.response;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  if (row.version !== body.data.version) return vendorConflict(c, row, now);
+  if (nextStatus(row.status, "cancel") === null) return apiError(c, "NOT_ALLOWED");
+
+  return vendorAnswer(c, await cancelCard(c.env.DB, row.id, { version: row.version }), now);
+});
+
+// POST /api/card/delivered-no-pin: the vendor closes an open pass as delivered without the PIN, and says why
+// (a locked PIN, a customer who never replied, a parcel left with security). Vendor link only. The card then reads
+// `delivered.via = "NO_PIN"` with the reason, for the vendor only. This is not counted in `daily_counts`: that
+// count is for a delivery the PIN really closed.
+card.post("/delivered-no-pin", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, noPinSchema); // a blank reason is refused here, as INVALID_INPUT with `fields.reason`
+  if ("response" in body) return body.response;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  if (row.version !== body.data.version) return vendorConflict(c, row, now);
+  if (nextStatus(row.status, "deliverWithoutPin") === null) return apiError(c, "NOT_ALLOWED");
+
+  return vendorAnswer(c, await markDeliveredNoPin(c.env.DB, row.id, { version: row.version, reason: body.data.reason }), now);
+});
+
+// DELETE /api/card: the vendor deletes the pass, in any status. Vendor link only. All three links stop working at once
+// (`GONE`). The answer is `{ "deleted": true }`, since there is no card left to return. A retry after a lost reply
+// is `GONE`, which the screen counts as deleted.
+card.delete("/", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  const body = await readBody(c, versionOnlySchema);
+  if ("response" in body) return body.response;
+  const row = auth.card;
+  const now = nowSeconds();
+
+  if (row.version !== body.data.version) return vendorConflict(c, row, now);
+
+  const outcome = await deleteCard(c.env.DB, row.id, { version: row.version });
+  if (outcome.result === "gone") return apiError(c, "GONE");
+  if (outcome.result === "conflict" && outcome.card) return vendorConflict(c, outcome.card, now);
+  return c.json({ deleted: true });
 });
 
 /** True when this exact PIN is the one that already closed the pass: a retry, not a new guess. */
