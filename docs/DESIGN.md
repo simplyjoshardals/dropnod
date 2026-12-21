@@ -127,7 +127,7 @@ A locked PIN outranks a time that is over.
 | `PassDeleted` | What `/v/#` shows once the vendor has deleted the pass: "Pass deleted" and "The three links for this pass no longer work." Not the "link is not working" screen, since the vendor chose it |
 | `StaleBar` | An outlined notice with "Check again", above a rider or vendor pass whose latest check failed |
 | `PinEntry` | The rider types the customer's 4-digit PIN: number keyboard, digits only, tries left, locked, not yet recorded |
-| `Badge` | Used only in the logbook: icon + word |
+| `Badge` | Used only in the logbook: filled icon + the vendor verdict's word, on its colour. "Not checked" is outlined, with a cloud-slash icon. Icons: new time `ClockClockwise`, cancelled `XCircle`, delivered `SealCheck` (without PIN `Warning`), PIN locked `Password`, time passed `Clock`, expected `HouseLine`, no reply `Hourglass` |
 | `Dialog` | Native `<dialog>` opened with `showModal()` while it is drawn, for ending a pass only: cancel, delete, and closing without the PIN (all three cannot be undone). Title in display type, a warning line, then the buttons. Focus starts on the safe button (marked `data-autofocus`), or in the reason box. Esc and a tap outside close it, but not while a send is under way. Focus goes back to the button that opened it. The tests stub `showModal` (`tests/helpers/dialog.ts`), since jsdom has none |
 | `Notice` | Inline full-width bar for offline, conflict and errors. No floating toasts. Tones: wait, stop, and plain (outlined, for use beside a verdict block of the same colour) |
 | `ChoiceButtons` | Real radio buttons drawn as large buttons in a fieldset with a legend. Used for day and time window. Times in the display font. Columns stack when text is large |
@@ -139,7 +139,7 @@ A locked PIN outranks a time that is over.
 | `CustomerPass` | What `/c/` shows once loaded (including "I need a new time"), and its matching loading skeleton (same height class of blocks, so nothing jumps) |
 | `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
 | `Skeleton` | A blank pass with the barrier down; no shimmer |
-| `Logbook` | Ruled rows: time, customer, badge |
+| `Logbook` | "Your deliveries": rows ruled with solid 2px lines inside a pass border (dashed lines stay for tear-offs within one pass). Each row is one link, stacked: day (bold, soft), time window (display, 30px), customer's first name and item, `Badge`. The focus ring is inset |
 
 **Icons:** Phosphor, `bold` for actions, `fill` for status. Import from `@phosphor-icons/react/dist/ssr` everywhere, client components included (we use no `IconContext`).
 
@@ -167,7 +167,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 **Tick box and date box.** The tick box is our own (`.tick` in `globals.css`): ink border, ink fill when ticked, and a tick drawn in the ground colour, so it reads in light and dark. The browser's own tick is drawn white on iPhone and vanishes on a light box in dark mode. The date box is our own too (`DateField`): the phone's date control is kept for picking but made invisible and laid over the box, so a tap opens the phone's calendar, while what is shown is our text, always written as `Wed 30 Dec 2026` with a calendar icon. Phones otherwise write the date in their own order (12/31/2026 on one, 31 Dec 2026 on another) and place it differently inside the box; Safari also draws a bare date box as a small pill. Both were found on real iPhone and Android screenshots.
 
 **Number boxes (`/new`).** Numbers that start with 0 are spaced as they are typed, as `0803 123 4567` (4-3-4, at most 11 digits), and the cursor stays where the person is typing, also when editing in the middle. Pasted numbers with dashes or brackets are re-spaced. Numbers typed in another form (`+234…`, `234…`, `803…`) are left exactly as typed, and are accepted. The server still receives and stores only the normalised `234…` form.
-| `/v/` | Gate logbook of today and upcoming | empty, partial, storage blocked |
+| `/v/` | Gate logbook of today and upcoming, plus older passes still open. Order: new time asked for, PIN locked, other open passes, delivered and cancelled; earliest first (045) | empty, partial, storage blocked |
 | `/v/#` | Pass, customer opened or not, rider add/swap (T4.2), reschedule actions (T4.4), cancel and no-PIN delivery (T4.5), send again | 5 statuses, PIN locked, delivered with or without PIN |
 | `/c/#` | Question with day and time, buttons or PIN, then where the rider stops, vendor and rider contacts | one-tap confirmed, details saved, locating, GPS denied, weak GPS, new time form |
 
@@ -284,7 +284,7 @@ Success is shown only when the server answers 200 with a delivered rider card. A
 - **"Where the rider stops":** landmark, gate code, note and "Open map" (only with a pin), or "{customer} has not added directions yet.";
 - **"Send again":** "Send to customer", "Send to rider" and "Show or copy the links" (including the vendor's own private link). There is no "Save my link", since the vendor is already on it.
 
-A delivered or cancelled pass shows only the verdict, barrier and customer contact. The time appears once in the header: in the reason line when it is over, under it otherwise. The page asks for the pass again when the tab returns, with the same "may be out of date" bar and "Check again" as the rider's. `/v/` without a `#` is still the "link not working" screen until the logbook (slice 5).
+A delivered or cancelled pass shows only the verdict, barrier and customer contact. The time appears once in the header: in the reason line when it is over, under it otherwise. The page asks for the pass again when the tab returns, with the same "may be out of date" bar and "Check again" as the rider's. `/v/` without a `#` is the logbook (T5.2, below).
 
 **`/v/#` as built in T4.2.** The rider block of an open pass (it is not shown once the pass is delivered or cancelled):
 
@@ -316,8 +316,19 @@ A delivered or cancelled pass shows only the verdict, barrier and customer conta
 - **While sending,** the pressed button says "Saving…" (delete: "Deleting…"), both buttons are disabled, a second press sends nothing, and Esc and a tap outside do nothing.
 - **A failed send** keeps the dialog open (and what was typed), with a notice above the buttons: "Network is poor. Nothing was changed. Try again." (a timeout says "It may not have saved", and for a delete "It may not have been deleted"). The buttons work again.
 - **After a cancel or a close without the PIN** the dialog goes, the verdict changes ("Cancelled", or "Delivered without PIN" with "Reason: …"), the two closing blocks go, and focus moves to the verdict heading, since the buttons that were pressed have gone. Nothing tells the customer or the rider: the dialog said so.
-- **After a delete** the page shows "Pass deleted" (focus on it) and nothing else, and stays so when the tab comes back into view. There is no link to anything: the app has no home page to go to yet.
+- **After a delete** the page shows "Pass deleted" (focus on it) and nothing else, and stays so when the tab comes back into view. The only link is "All deliveries" in the header (T5.2).
 - **"This pass changed."** If the pass changed under the vendor (the customer answered, the rider closed it with the PIN) the dialog closes, the newer pass is shown with "This pass changed while you were looking. Check it, then try again." above it, and nothing was done. If the card already holds what was sent (a lost reply), it counts as saved. If doing it is no longer possible, or the link stopped working, the page asks for the pass again.
+
+**`/v/` as built in T5.2.** The logbook (DECISIONS 045). An open pass, and every message screen under `/v/#…`, has "All deliveries" in the header; it changes only the `#`, so no page loads. A wrong link still says it is not working. A pass opens at the top; coming back shows the last list at once, at the same scroll position, and checks it again behind. Focus moves to the page on both.
+
+| State | What shows |
+|---|---|
+| Loading | Three blank rows; "Still loading. Your connection may be slow." after 5s |
+| Empty | "Nothing going out today. Create a pass.", "Only passes made in this browser show here.", "Create a pass" |
+| Some or all not checked | A plain notice with the reason, "Check again", and "Not checked" rows with the saved time |
+| A later re-check does worse (tab return, reconnect) | The earlier list stays, under the "may be out of date" bar |
+| Dead passes removed | One line saying how many were taken off the list |
+| Storage blocked | A wait notice: open in Chrome or Safari, or use the saved private link |
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 

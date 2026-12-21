@@ -1,20 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AnyCard } from "@/shared/card";
 import type { Role } from "@/shared/status";
 import { authed } from "./api";
 import { type CardState, demoState, stateFromResult, tokenFromHash } from "./cardState";
+import { useHash } from "./useHash";
 
 export const SLOW_AFTER_MS = 5000;
-
-const subscribeToHash = (callback: () => void) => {
-  window.addEventListener("hashchange", callback);
-  return () => window.removeEventListener("hashchange", callback);
-};
-// undefined on the server and during hydration: we do not know the link yet, so show "loading".
-const readHash = (): string | undefined => window.location.hash;
-const serverHash = (): string | undefined => undefined;
 
 /**
  * Loads the card for the link in the address. Used by the customer, rider and vendor screens.
@@ -27,7 +20,7 @@ const serverHash = (): string | undefined => undefined;
  * "Saved, now tell the customer" block). Putting a card on screen with `replace()` does not count.
  */
 export function useCard<C extends AnyCard>(role: Role, options: { markSeen?: boolean; refreshOnReturn?: boolean } = {}) {
-  const hash = useSyncExternalStore(subscribeToHash, readHash, serverHash);
+  const hash = useHash();
   const token = hash === undefined ? undefined : tokenFromHash(hash);
   const [result, setResult] = useState<{ token: string; attempt: number; state: CardState } | null>(null);
   const [attempt, setAttempt] = useState(0);

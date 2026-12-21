@@ -60,6 +60,7 @@
 | 042 | The vendor's answer screen: plain words, no dialog, the customer told next, one form | Accepted |
 | 043 | Closing a pass: cancel, delivered without the PIN, delete | Accepted |
 | 044 | Saved passes: check on read, forget on delete | Accepted |
+| 045 | The logbook: what it shows, its order, and when a saved pass is removed | Accepted |
 
 ---
 
@@ -650,6 +651,25 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **A save counts only if the same text can be read back.**
 
 **Consequences.** A change to the shape of `SavedPass` or to the link format must keep old entries readable, or they disappear from the logbook.
+
+### 045. The logbook: what it shows, its order, and when a saved pass is removed
+**Status:** Accepted (T5.2). **Where:** `lib/client/logbook.ts`, `useLogbook.ts`, `components/Logbook.tsx`, `app/v/VendorScreen.tsx`.
+
+**Context.** The device holds up to 50 saved passes. The server holds their real state, and deletes them after they expire.
+
+**Decisions.**
+- **One `GET /api/card` per saved pass, six at a time.** No new endpoint: the server never learns which passes belong together.
+- **Shown: today and upcoming, plus older passes still open**, which the vendor still has to close.
+- **Order:** new time asked for, PIN locked, other open passes, then delivered and cancelled; earliest window first in each group.
+- **A saved pass is removed only on a 404 with `GONE`** (or a link too malformed to open). Offline, timeout, rate limit, server errors and any other answer keep it, so a broken deploy cannot empty the list.
+- **A pass that could not be checked is still listed**, from what the device saved, and is never filtered out.
+- **Blocked storage is its own result**, not an empty logbook.
+- **Badges reuse the vendor verdict's words and colours**, so a row never disagrees with its pass.
+- **"All deliveries" is a link to `#`**, not to `/v/`: nothing reloads, so it works on a poor network.
+- **The last list and scroll position are kept in memory**, so Back from a pass does not blank to a skeleton. A reload starts fresh.
+- **The list is checked again on tab return and reconnect**; a check that does worse does not replace what is on screen.
+
+**Consequences.** Removal is only as safe as `GONE`: changing `TOKEN_SECRET` makes every saved link `GONE`, and the next visit clears the list. The saved `windowStart` is not updated after a new time, so an unchecked row can show the old time.
 
 ## Changes of mind
 

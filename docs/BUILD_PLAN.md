@@ -173,7 +173,7 @@ Low risk.
   - Build: Safe `localStorage` wrapper for vendor links: saved entries checked on read, one pass can be removed, and deleting a pass removes it from the device
   - Done when: Blocked storage does not break the app
   - Depends on: T1.5
-- [ ] **T5.2 Logbook screen** (2h)
+- [x] **T5.2 Logbook screen** (2h)
   - Build: `/v/` rows with badges, empty state, remove unavailable
   - Done when: Ten passes load, reschedules first
   - Depends on: T5.1, T4.1

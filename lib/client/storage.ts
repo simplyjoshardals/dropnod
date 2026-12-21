@@ -98,6 +98,17 @@ export function readPasses(store?: Store | null): SavedPass[] {
   return Array.isArray(list) ? list.filter(isSavedPass) : [];
 }
 
+/** Like readPasses, but null when storage cannot be read, so "blocked" is not shown as "no passes". */
+export function loadPasses(store: Store | null = defaultStore()): SavedPass[] | null {
+  try {
+    if (!store) return null;
+    store.getItem(PASSES_KEY); // readPasses hides a blocked read as an empty list, so ask first
+  } catch {
+    return null;
+  }
+  return readPasses(store);
+}
+
 /** Newest first, the same pass is never stored twice, and the list is capped. */
 export function savePass(pass: SavedPass, store?: Store | null): boolean {
   const others = readPasses(store).filter((p) => p.vendorLink !== pass.vendorLink);
@@ -108,13 +119,8 @@ export function savePass(pass: SavedPass, store?: Store | null): boolean {
 export type RemoveResult = "removed" | "not-saved" | "failed";
 
 export function removePass(vendorLink: string, store: Store | null = defaultStore()): RemoveResult {
-  try {
-    if (!store) return "failed";
-    store.getItem(PASSES_KEY); // readPasses hides a blocked read as an empty list, so ask first
-  } catch {
-    return "failed";
-  }
-  const list = readPasses(store);
+  const list = loadPasses(store);
+  if (!store || !list) return "failed";
   const rest = list.filter((p) => p.vendorLink !== vendorLink);
   if (rest.length === list.length) return "not-saved";
   return write(PASSES_KEY, rest, store) ? "removed" : "failed";
