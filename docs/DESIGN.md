@@ -139,6 +139,7 @@ A locked PIN outranks a time that is over.
 | `CustomerPass` | What `/c/` shows once loaded (including "I need a new time"), and its matching loading skeleton (same height class of blocks, so nothing jumps) |
 | `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
 | `Skeleton` | A blank pass with the barrier down; no shimmer |
+| `PassPreview` | The example pass on `/`: the box "Try it: your customer’s name", then a pass marked "Example" with "For {first name}", the item and time, and a `wait` strip "Waiting for {first name}’s yes". Empty box: "Tunde". A name is cut short only when its line has no room left, so nothing moves. Not the real pass: it has no number, PIN or contacts |
 | `Logbook` | "Your deliveries": rows ruled with solid 2px lines inside a pass border (dashed lines stay for tear-offs within one pass). Each row is one link, stacked: day (bold, soft), time window (display, 30px), customer's first name and item, `Badge`. The focus ring is inset |
 
 **Icons:** Phosphor, `bold` for actions, `fill` for status. Import from `@phosphor-icons/react/dist/ssr` everywhere, client components included (we use no `IconContext`).
@@ -159,7 +160,7 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 
 | Screen | Content | Its own states |
 |---|---|---|
-| `/` | A pass that prints the customer name as you type, then "Make this pass" | default |
+| `/` | What DropNod is and who it is for, an example pass that prints the customer's name as you type, "Make this pass", and how it works in three lines (046) | default, without JavaScript, long name, name carried back |
 | `/new` | "New delivery pass" (no barrier: it would never move here), in four parts. You (business name, WhatsApp number, both remembered on this device). The customer (name, item; number folded away). When (Today preselected, or Tomorrow, or Other day with a date up to 14 days ahead; then six two-hour windows from 8AM to 8PM, with ended ones hidden; defaults to Tomorrow when nothing is left today). The rider (folded away). Then the opt-in tick (unticked) and "Create pass". All times are Lagos time. The created state is the share panel: "Send to customer" (primary, opens the customer's chat when their number was given, otherwise WhatsApp's contact picker), "Send to rider" (same rule), "Save my link" (sends the private vendor link to the vendor's own number), each with one line saying where it goes, then a folded "Show or copy the links" with a Copy button per link, then "Create another pass" | empty, field errors, sending, send failed (offline, timeout, server), created, storage blocked |
 
 **Form validation (`/new`).** Errors follow what is typed. A box's error first shows when the person leaves the box (never mid-word), or for every box after a press of "Create pass". From then on it re-checks on every keystroke and disappears the moment the value is valid, with no need to submit. The bar above the button ("Some details need fixing. Check the boxes marked above.") appears only after a press of "Create pass" and disappears when nothing is wrong. A server error on a box clears as soon as that box is edited. A fold that opened to show an error stays open.
@@ -330,6 +331,8 @@ A delivered or cancelled pass shows only the verdict, barrier and customer conta
 | Dead passes removed | One line saying how many were taken off the list |
 | Storage blocked | A wait notice: open in Chrome or Safari, or use the saved private link |
 
+**`/` as built in T6.1.** For a visitor who knows nothing (046). Order on a phone: "DropNod" and "Your deliveries" (to `/v/`); the heading "Make sure they’re in before your rider leaves"; "For people who sell online and send orders by rider. DropNod isn’t a courier: you use your own."; the name box and the example pass (`PassPreview`); "Make this pass" (to `/new`); "Free. No sign-up. No app to install."; then "How it works" with You, Customer and Rider, parted by dashed lines. From 768px the heading and the line sit on the left, the box, pass and button on the right, and "How it works" runs below both in three columns. There is no barrier: it took too much room (removed after seeing it built). The heading is 40px, 64px from 1024px, and 30px on screens under 700px high. Without JavaScript everything shows with the sample name, and there is no box. The header wraps with large text.
+
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 
 ## 6. Motion
@@ -337,7 +340,7 @@ A delivered or cancelled pass shows only the verdict, barrier and customer conta
 | Moment | Motion | Time |
 |---|---|---|
 | Confirmation saved | Barrier lifts | 600ms, `cubic-bezier(.2,.8,.2,1)` |
-| Landing | Name prints onto the pass | per keystroke |
+| Landing | The name changes on the example pass, with no animation | per keystroke |
 | Everything else | None | |
 
 Animate `transform` and `opacity` only, after the server confirms. With reduced motion, show the final state immediately.

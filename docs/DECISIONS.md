@@ -61,6 +61,7 @@
 | 043 | Closing a pass: cancel, delivered without the PIN, delete | Accepted |
 | 044 | Saved passes: check on read, forget on delete | Accepted |
 | 045 | The logbook: what it shows, its order, and when a saved pass is removed | Accepted |
+| 046 | The landing page: readable with no context, an example pass, the typed name carried over | Accepted |
 
 ---
 
@@ -671,6 +672,23 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Consequences.** Removal is only as safe as `GONE`: changing `TOKEN_SECRET` makes every saved link `GONE`, and the next visit clears the list. The saved `windowStart` is not updated after a new time, so an unchecked row can show the old time.
 
+### 046. The landing page: readable with no context, an example pass, the typed name carried over
+**Status:** Accepted (T6.1). **Where:** `app/page.tsx`, `components/PassPreview.tsx`, `lib/client/draftName.ts`, `app/new/NewPass.tsx`.
+
+**Context.** A stranger may arrive knowing nothing: not what a delivery pass is, and not that DropNod sends no riders. The page must make sense without JavaScript (BUILD_PLAN T6.1).
+
+**Decisions.**
+- **Say who it is for, and what it is not.** The heading names the problem, and the line under it says DropNod is not a courier.
+- **The pass is marked "Example"**, so it is not mistaken for a real delivery.
+- **The server draws the whole page**, with the sample name Tunde. The name box appears once scripts run, in space kept for it, so nothing moves. With scripting off, the space is removed.
+- **The box is not in a form.** The CSP has `form-action 'none'`, and Enter must never put a name in the address.
+- **The typed name goes to `/new` in `sessionStorage`**, never in the address, where it could be logged or shared. It is removed when a pass is created, and goes with the tab.
+- **No barrier.** Above the button its 112px pushed the button off a 360×640 screen, and below it, it held the steps far from the button. Removed after seeing it built.
+- **No announcement on each keystroke.** The name is already read as it is typed.
+- **A long name is cut short on the example pass** only when its line is full, so typing never moves the button. The strip reads "Waiting for {name}’s yes": "to say yes" left too little room, and cut "Oluwasegun".
+
+**Consequences.** `/new` itself still needs JavaScript, so without it "Make this pass" opens a form that cannot be sent. The wording is a first draft.
+
 ## Changes of mind
 
 | What | Was | Became | Why |
@@ -697,7 +715,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - Confirm `dropnod.pages.dev`, a domain and an X handle.
 - Node 26 compatibility, and the ESLint 10 peer warning.
 - The free plan's rate-limiting binding (T7.2).
-- The privacy page and its link from the opt-in; the landing page; `/` and `/v/` list.
+- The privacy page and its link from the opt-in.
+- `/new` without JavaScript shows a form that cannot be sent, with no message saying why (046).
 - The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).

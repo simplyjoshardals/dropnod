@@ -284,6 +284,7 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 - **Lead withdrawal:** "Stop contacting me" on the vendor page deletes the row. The privacy notice gives a contact for later requests.
 - **No orphans:** there are no child rows or files.
 - **Device data:** deleting a pass removes it from `localStorage` (T5.1). The logbook removes a saved pass when the server answers `GONE` for it, such as after expiry, and in no other failure (T5.2, DECISIONS 045).
+- **A name tried on the landing page** stays on the device, in `sessionStorage`, until a pass is created or the tab is closed. It is never sent by itself (DECISIONS 046).
 - **History:** deleted rows can be restored with D1 Time Travel for 7 days on Free. If you ever restore, run the purge immediately.
 
 ## 6. Migrations and seed data

@@ -12,6 +12,7 @@ import { Notice } from "@/components/Notice";
 import { PassBlock } from "@/components/PassBlock";
 import { type Created, SharePanel } from "@/components/SharePanel";
 import { createCard } from "@/lib/client/api";
+import { clearDraftName, readDraftName } from "@/lib/client/draftName";
 import { checkForm, failureMessage, friendlyErrors, type FormErrors, type FormInput, pickRequestId, type RequestIdMemory } from "@/lib/client/newPass";
 import { parseVendor, saveVendor, savePass, vendorSnapshot, type VendorDetails } from "@/lib/client/storage";
 import { caretAfterSpacing, spacePhoneAsTyped } from "@/shared/phone";
@@ -63,6 +64,12 @@ export function NewPass() {
   );
   const [remembered, setRemembered] = useState<VendorDetails | null>(null);
   const defaults = remembered ?? parseVendor(storedRaw);
+  // The customer's name, if it was tried out on the landing page.
+  const draftName = useSyncExternalStore(
+    () => () => {},
+    readDraftName,
+    () => "",
+  );
 
   const [day, setDay] = useState<Day | null>(null);
   const [otherDate, setOtherDate] = useState("");
@@ -168,6 +175,7 @@ export function NewPass() {
         windowStart: card.windowStart,
         createdAt: Math.floor(Date.now() / 1000),
       });
+      clearDraftName(); // it has its pass now
       const origin = window.location.origin;
       setCreated({
         card,
@@ -247,7 +255,15 @@ export function NewPass() {
             </PassBlock>
 
             <PassBlock title="The customer">
-              <Field label="Customer’s name" name="buyerName" autoComplete="off" autoCapitalize="words" error={errors.buyerName} />
+              <Field
+                key={`buyer-${draftName}`}
+                label="Customer’s name"
+                name="buyerName"
+                autoComplete="off"
+                autoCapitalize="words"
+                defaultValue={draftName}
+                error={errors.buyerName}
+              />
               <Field
                 label="What are you sending?"
                 hint="Example: Ankara dress"
