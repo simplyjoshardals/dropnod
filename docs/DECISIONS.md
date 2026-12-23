@@ -687,7 +687,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **No announcement on each keystroke.** The name is already read as it is typed.
 - **A long name is cut short on the example pass** only when its line is full, so typing never moves the button. The strip reads "Waiting for {name}’s yes": "to say yes" left too little room, and cut "Oluwasegun".
 
-**Consequences.** `/new` itself still needs JavaScript, so without it "Make this pass" opens a form that cannot be sent. The wording is a first draft.
+**Consequences.** `/new` itself still needs JavaScript, so without it "Make a delivery pass" opens a form that cannot be sent. The wording is a first draft.
 
 ## Changes of mind
 

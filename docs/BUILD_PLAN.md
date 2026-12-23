@@ -184,7 +184,7 @@ Low risk.
 
 What strangers see.
 
-- [ ] **T6.1 Landing page** (3h)
+- [x] **T6.1 Landing page** (3h)
   - Build: Working pass that prints a typed name, one button, three short plain lines
   - Done when: Makes sense without JavaScript
   - Depends on: T0.3
