@@ -3,10 +3,12 @@
 import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
 import { useEffect, useRef, useState } from "react";
 import { CardMessage } from "@/components/CardMessage";
+import { ContactOptOut } from "@/components/ContactOptOut";
 import { Logbook } from "@/components/Logbook";
 import { PassDeleted } from "@/components/PassDeleted";
 import { StaleBar } from "@/components/StaleBar";
 import { VendorPass, VendorSkeleton } from "@/components/VendorPass";
+import { withdrawContact } from "@/lib/client/contact";
 import { saveRider } from "@/lib/client/rider";
 import { removePass } from "@/lib/client/storage";
 import { approveNewTime, declineNewTime, moveTime } from "@/lib/client/vendorAnswer";
@@ -103,6 +105,12 @@ function Pass() {
               removePass(state.card.links.vendor);
               setDeleted(true);
             }}
+            onReload={retry}
+          />
+          <ContactOptOut
+            optedIn={state.card.contactOptIn}
+            withdraw={() => (token ? withdrawContact(token) : Promise.resolve({ kind: "reload" as const }))}
+            onCard={replace}
             onReload={retry}
           />
         </>

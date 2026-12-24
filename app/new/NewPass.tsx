@@ -121,6 +121,9 @@ export function NewPass() {
 
   /** Runs on every keystroke and every time a box is left. */
   function refresh(event: SyntheticEvent<HTMLFormElement>, left: boolean) {
+    // While sending, the boxes are switched off. That blurs the one in focus, and a form of switched-off boxes
+    // reads as empty, so every box would turn red if the send then failed.
+    if (event.currentTarget.querySelector("fieldset")?.disabled) return;
     const target = event.target as HTMLInputElement;
     if (!left && target.type === "tel") {
       // Space the number as it is typed (0803 123 4567), keeping the cursor where the person is typing.
@@ -244,7 +247,7 @@ export function NewPass() {
               <Field
                 key={`phone-${defaults?.phone ?? ""}`}
                 label="Your WhatsApp number"
-                hint="Your customer can reach you on it."
+                hint="Your customer and rider can reach you on it."
                 name="vendorPhone"
                 type="tel"
                 inputMode="tel"
@@ -354,10 +357,16 @@ export function NewPass() {
               <label className="flex cursor-pointer items-start gap-3">
                 <input type="checkbox" name="contactOptIn" className="tick mt-1" />
                 <span>
-                  DropNod may message me on WhatsApp about new features. My number is saved for this only if I tick
-                  this box.
+                  DropNod may message me on WhatsApp about new features.
                 </span>
               </label>
+              <p className="text-ink-soft">
+                Pass details are deleted 3 days after the delivery time.{" "}
+                {/* A new tab, so nothing typed here is lost. */}
+                <a href="/privacy/" target="_blank" rel="noopener" className="inline-block py-2 font-bold underline underline-offset-4">
+                  Privacy (opens in a new tab)
+                </a>
+              </p>
               {(notice || (attempted && hasErrors)) && (
                 <Notice>{notice ?? "Some details need fixing. Check the boxes marked above."}</Notice>
               )}

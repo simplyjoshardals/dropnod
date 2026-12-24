@@ -27,7 +27,7 @@ export function ContactBlock({
   /** Anything that belongs to this person and comes after Call, such as the vendor's “Change rider” button. */
   children?: ReactNode;
 }) {
-  const number = <p className="select-all whitespace-nowrap text-lead">{formatPhone(phone)}</p>;
+  const number = <p className="select-all whitespace-nowrap text-[length:min(1.25rem,8.5vw)] leading-normal">{formatPhone(phone)}</p>;
   const call = (
     <a href={`tel:+${phone}`} aria-label={`Call ${name}`} className={buttonClasses("secondary", "text-center")}>
       <PhoneIcon aria-hidden="true" weight="bold" size={26} className="shrink-0" />

@@ -34,7 +34,7 @@
 | `POST /api/card/reschedule/decline` | v | `version` | `/v` |
 | `POST /api/card/cancel` | v | `version` | `/v` |
 | `POST /api/card/delivered-no-pin` | v | `version, reason` | `/v` |
-| `PUT` or `DELETE /api/card/contact` | v | none | `/v` |
+| `DELETE /api/card/contact` | v | none | `/v` |
 | `POST /api/card/deliver` | r | `pin` | `/r` |
 | `POST /api/events/growth` | none | none | `/c` |
 
@@ -45,7 +45,7 @@
 | Pass (`passNo, version, status, serverNow, vendorName, buyerName, item, windowStart, windowEnd, rider`) | yes | yes | yes |
 | Place (`landmark, gateCode, instruction, lat, lng`) | yes | yes | yes |
 | `deliveryPin` | **yes, only here** | never | never |
-| `vendorPhone` | yes | never | yes |
+| `vendorPhone` | yes | yes | yes |
 | `buyerPhone` | never | yes (null if not given) | yes |
 | `reschedule` | yes | never | yes |
 | `pinTriesLeft` | never | yes (5 minus wrong tries, not below 0) | never |
@@ -75,7 +75,9 @@ A successful answer is the customer's card (the same fields as `GET`), so the sc
 4. One `UPDATE` sets `status = 'RESCHEDULE_REQUESTED'`, `reschedule_start` and `reschedule_note` (both replaced, so an old request never lingers), and moves `version` on by one. It only matches if `version` is still the one the customer saw and the status is still open.
 5. If nothing matched, the card is read again. A different `version` gives `CONFLICT` (409) with the fresh customer card, unless that card already holds this request (200).
 
-A successful answer is the customer's card. The rider's pass shows DO NOT LEAVE from that moment.
+A successful answer is the customer's card. The rider's pass shows DO NOT GO from that moment.
+
+**Leaving the opt-in list (`DELETE /api/card/contact`).** Vendor token only (customer or rider get `FORBIDDEN`). No body and no `version`: it removes the row in `vendor_leads` for the vendor number on this pass, in any status, and leaves the pass as it was (`version` does not move). It answers **200** with the fresh vendor card, `contactOptIn: false`, also when the number was not on the list, so a retry is safe. There is no `PUT`: joining the list happens only through the tick box when a pass is made (DECISIONS 047).
 
 **Daily counts.** The Worker writes anonymous totals to `daily_counts` (by Lagos day), best effort: a failure is logged (message only) and never fails the request.
 
@@ -148,7 +150,7 @@ The TypeScript types live in `shared/card.ts`. Each role has its own serializer 
 type Status = 'AWAITING_BUYER' | 'CONFIRMED' | 'RESCHEDULE_REQUESTED' | 'DELIVERED' | 'CANCELLED';
 
 interface BaseCard {
-  passNo: string;        // first 4 characters of the card id, display only
+  passNo: string;        // first 4 letters or digits of the card id ("-" and "_" skipped), display only
   version: number;
   status: Status;
   serverNow: number;     // so "window passed" does not trust the phone clock
@@ -177,6 +179,7 @@ type CustomerCard = BaseCard & Place & {
 
 type RiderCard = BaseCard & Place & {
   role: 'r';
+  vendorPhone: string;
   buyerPhone: string | null;
   pinTriesLeft: number;
 };

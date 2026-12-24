@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { toCustomerCard, toRiderCard } from "../../worker/lib/serialize";
 import app from "../../worker";
 import type { CardRow } from "../../worker/lib/types";
 import { makeD1 } from "./d1";
@@ -80,7 +81,7 @@ describe("GET /api/card: exactly the fields each role may see", () => {
   it("rider: pass, place, buyer phone, tries left. Nothing else.", async () => {
     const { links } = await create();
     const card = await json(await get(tokenOf(links.rider)));
-    expect(Object.keys(card).sort()).toEqual(sorted(KEYS.common, KEYS.place, ["buyerPhone", "pinTriesLeft"]));
+    expect(Object.keys(card).sort()).toEqual(sorted(KEYS.common, KEYS.place, ["vendorPhone", "buyerPhone", "pinTriesLeft"]));
     expect(card).toMatchObject({ role: "r", buyerPhone: BUYER_PHONE, pinTriesLeft: 5, buyerName: "Tunde" });
   });
 
@@ -130,12 +131,12 @@ describe("GET /api/card: exactly the fields each role may see", () => {
 describe("GET /api/card: things that must never be in a response", () => {
   const scan = async (link: string) => JSON.stringify(await json(await get(tokenOf(link))));
 
-  it("rider response has no PIN, vendor phone, or any link or token", async () => {
+  it("rider response has no PIN, link or token, and does carry the vendor phone", async () => {
     const { links } = await create();
     const text = await scan(links.rider);
     expect(text).not.toContain(`"${PIN}"`);
-    expect(text).not.toContain(VENDOR_PHONE);
-    for (const word of ["deliveryPin", "vendorPhone", "links", "pin_attempts", "pinAttempts", "delivery_pin"]) expect(text).not.toContain(word);
+    expect(text).toContain(`"vendorPhone":"${VENDOR_PHONE}"`); // so the rider can call (DECISIONS 051)
+    for (const word of ["deliveryPin", "links", "pin_attempts", "pinAttempts", "delivery_pin"]) expect(text).not.toContain(word);
     for (const link of Object.values(links)) expect(text).not.toContain(tokenOf(link));
   });
 
@@ -146,6 +147,13 @@ describe("GET /api/card: things that must never be in a response", () => {
     for (const word of ["buyerPhone", "links", "pinTriesLeft", "pin_attempts", "pinAttempts", "pinLocked", "contactOptIn"]) expect(text).not.toContain(word);
     for (const link of Object.values(links)) expect(text).not.toContain(tokenOf(link));
     expect(text).toContain(`"${PIN}"`); // and the PIN is there, for them only
+  });
+
+  it("shows a pass number of letters and digits only, the same to every role", async () => {
+    await create();
+    // Only the serializer is under test, so the number is read from a row whose id starts with the URL-safe symbols.
+    const card = { ...row(), id: "-_Ab9-cdEFGHIJKLMNOPQR" };
+    for (const make of [toRiderCard, toCustomerCard]) expect(make(card, { now: NOW() }).passNo).toBe("Ab9c");
   });
 
   it("vendor response has no PIN", async () => {

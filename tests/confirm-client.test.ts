@@ -83,11 +83,11 @@ describe("vendorReplyMessage", () => {
   const now = Date.UTC(2026, 11, 13, 8, 0, 0) / 1000;
   const card: ShareCard = { vendorName: "Ada's Closet", buyerName: "Tunde Bakare", item: "sneakers", windowStart: now + 5 * 3600, rider: null };
   it("greets, names the customer and says what was confirmed, in short paragraphs", () => {
-    expect(vendorReplyMessage(card, now)).toBe("Good morning.\n\nThis is Tunde. I have confirmed my sneakers for today, 2PM to 4PM.");
+    expect(vendorReplyMessage(card, now)).toBe("Good morning.\n\nThis is Tunde. I can receive my sneakers today, 2PM to 4PM.");
   });
   it("names the pass when it has a number, so the vendor knows which delivery", () => {
     expect(vendorReplyMessage({ ...card, passNo: "ky3f" }, now)).toBe(
-      "Good morning.\n\nThis is Tunde. I have confirmed my sneakers for today, 2PM to 4PM (pass KY3F).",
+      "Good morning.\n\nThis is Tunde. I can receive my sneakers today, 2PM to 4PM (pass KY3F).",
     );
   });
   it("opens the vendor's chat when sent through whatsappUrl", () => {

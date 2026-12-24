@@ -284,7 +284,7 @@ describe("CustomerPass and the new-time button", () => {
     fireEvent.click(timeButtons()[0]);
     press("Send request");
     const heading = await screen.findByRole("heading", { name: "New time requested" });
-    expect(document.activeElement).toBe(heading);
+    await vi.waitFor(() => expect(document.activeElement).toBe(heading)); // focus moves in an effect, just after the element appears
     expect(screen.getByRole("status").textContent).toBe("Request sent. Ada's Closet will answer.");
     expect(requestTime).toHaveBeenCalledWith(2, { windowStart: TODAY_WINDOWS[0], note: "" });
     expect(screen.getByText("Waiting for Ada's Closet to answer.")).toBeTruthy();

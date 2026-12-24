@@ -101,7 +101,7 @@ CREATE TABLE daily_counts (
 - There is no `window_end` for reschedules: windows are always 2 hours.
 - `version` stops a stale screen from overwriting a newer change.
 - `delivery_pin` is stored readable because the buyer must see it. It is short-lived.
-- `daily_counts.day` is the Lagos calendar date (`YYYY-MM-DD`, UTC+1 all year). `card_created` goes up only when a new card is really made, never on a repeat. `buyer_opened`, `buyer_responded` and `delivered` are written by the Worker (`worker/db/counts.ts`, best effort, see BACKEND_CONTRACT); `growth_click` waits for T6.3. `vendor_leads.consent_version` is `v1`; change it whenever the opt-in wording changes.
+- `daily_counts.day` is the Lagos calendar date (`YYYY-MM-DD`, UTC+1 all year). `card_created` goes up only when a new card is really made, never on a repeat. `buyer_opened`, `buyer_responded` and `delivered` are written by the Worker (`worker/db/counts.ts`, best effort, see BACKEND_CONTRACT); `growth_click` waits for T6.3. `vendor_leads.consent_version` is `v2` (`v1` rows were ticked under the longer sentence, DECISIONS 049); change it whenever the opt-in wording changes.
 - `request_id` makes retries safe on bad networks. It must come from `crypto.randomUUID()`, since replaying it returns the vendor link.
 - `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. A new window can be at most 14 days ahead. A window change is refused when the cap would put `expires_at` at or before the new `window_end` (the pass would be deleted before its delivery); this can only happen to a pass made about a week or more earlier (T4.4).
 - Phone numbers on leads are **unverified**. Anyone can type someone else's number, so confirm by message before marketing to it.
@@ -128,7 +128,7 @@ D1 has no Row Level Security. **The Worker is the only way to the data**, so the
 | Table | Read | Insert | Update | Delete |
 |---|---|---|---|---|
 | `cards` | Holder of a valid link, filtered by role | Anyone, rate-limited | By role, per status rules | Vendor of that card; cron |
-| `vendor_leads` | You, via the Cloudflare dashboard | Create request with consent ticked | Same | Vendor of a card with that phone; you |
+| `vendor_leads` | You, via the Cloudflare dashboard | Create request with consent ticked | Never (a second tick keeps the first) | Vendor of a card with that phone (`DELETE /api/card/contact`); you |
 | `daily_counts` | You | Server only | Server only | You |
 
 ### Policy 1: authenticate the link
@@ -166,7 +166,7 @@ Never return the row. Build each response by naming fields.
 | Buyer name, item, window, status | Yes | Yes | Yes |
 | Rider name and phone | Yes | Yes | Yes |
 | Business name | Yes | Yes | Yes |
-| Vendor phone | Yes | Yes | No |
+| Vendor phone | Yes | Yes | Yes |
 | Landmark, gate code, instruction, pin | Yes | Yes | Yes |
 | Reschedule request | Yes | Yes | Status only |
 | Delivery PIN | No | **Yes** | **Never** |
@@ -278,10 +278,10 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 ## 5. Data lifecycle
 
 - **Cron, hourly:** `DELETE FROM cards WHERE expires_at <= unixepoch();`
-- **Before the cron runs:** expired cards are already rejected by `authorize`.
+- **Between expiry and the next run:** expired cards are already rejected by `authorize`.
 - **Vendor deletes a card early:** `DELETE FROM cards WHERE id=?1 AND version=?2;` (T4.5, any status). All three links stop working.
 - **Cancelled or delivered cards:** same expiry as others.
-- **Lead withdrawal:** "Stop contacting me" on the vendor page deletes the row. The privacy notice gives a contact for later requests.
+- **Lead withdrawal:** `DELETE /api/card/contact` deletes the row; "Stop contacting me" on the vendor page calls it. The privacy notice gives a contact for later requests.
 - **No orphans:** there are no child rows or files.
 - **Device data:** deleting a pass removes it from `localStorage` (T5.1). The logbook removes a saved pass when the server answers `GONE` for it, such as after expiry, and in no other failure (T5.2, DECISIONS 045).
 - **A name tried on the landing page** stays on the device, in `sessionStorage`, until a pass is created or the tab is closed. It is never sent by itself (DECISIONS 046).
@@ -294,7 +294,7 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 2. Paste the printed id into the `DB` binding in `worker/wrangler.jsonc`.
 3. `yarn db:migrate:local`, then `yarn db:migrate:remote`.
 4. In T1.2: make a secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. Locally, put `TOKEN_SECRET=<it>` in `worker/.dev.vars` (Git ignores it). For production use a *different* secret: `yarn wrangler secret put TOKEN_SECRET -c worker/wrangler.jsonc`. Never paste a secret into chat, a commit or a doc.
-5. In T7.2: add the cron trigger `0 * * * *`.
+5. The cron trigger `0 * * * *` is in `worker/wrangler.jsonc` (T6.2); `yarn deploy:api` registers it.
 
 **Seed (local only)**
 
@@ -325,8 +325,8 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 
 - [x] Change the card ID in A's token to B's: rejected.
 - [x] Change `.c.` to `.v.` in a buyer token: rejected. *(covered by `tests/worker/card.test.ts` (T2.1 read) and `tokens.test.ts`)*
-- [ ] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(partly: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; `PUT /rider` (T4.2) with customer and rider tokens is rejected; `reschedule` (T4.3) with vendor and rider tokens is rejected; `reschedule/approve`, `reschedule/decline` and `PUT /window` (T4.4) with customer and rider tokens are rejected; `cancel`, `delivered-no-pin` and `DELETE /api/card` (T4.5) with customer and rider tokens are rejected; the only action left is the opt-in withdrawal (`/contact`, T6.2))*
-- [x] Rider response JSON contains no `delivery_pin` or `vendor_phone`. *(covered (T2.1))*
+- [x] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(covered: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; `PUT /rider` (T4.2) with customer and rider tokens is rejected; `reschedule` (T4.3) with vendor and rider tokens is rejected; `reschedule/approve`, `reschedule/decline` and `PUT /window` (T4.4) with customer and rider tokens are rejected; `cancel`, `delivered-no-pin` and `DELETE /api/card` (T4.5) with customer and rider tokens are rejected; the opt-in withdrawal (`DELETE /api/card/contact`) with customer and rider tokens is rejected (T6.2))*
+- [x] Rider response JSON contains no `delivery_pin`. It does carry the vendor phone (DECISIONS 051). *(covered (T2.1))*
 - [x] Buyer response contains no buyer or vendor link, and no `buyer_phone`. *(covered (T2.1))*
 - [ ] A card without a buyer phone saves, and the rider page shows no call button.
 - [x] After a rider swap, the old rider link cannot read or deliver. *(reading (T2.1), delivering (T3.2) and the swap itself (T4.2) are covered)*
@@ -336,7 +336,7 @@ Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 - [x] Save with an old `version`: conflict, nothing overwritten. *(covered: `confirm` (T2.3), `reschedule` (T4.3), `PUT /rider` (T4.2), the three T4.4 answers, and `cancel`, `delivered-no-pin` and `DELETE` (T4.5))*
 - [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen was built in T2.2)*
 - [ ] Open all three pages without acting: status unchanged. *(API side covered (T2.1): a read changes nothing; the pages arrive later)*
-- [ ] Run the cron: expired cards go, others and leads stay.
+- [x] Run the cron: expired cards go, others and leads stay. *(covered (T6.2): in the tests, and an expired card removed by a triggered run against a local Worker)*
 - [ ] Worker logs contain no tokens, phone numbers or gate codes.
 
 **Note:** "buyer opened" is recorded by a separate `POST` that sets `buyer_seen_at` once, so reading a card never writes. It is counted once, by the call that really sets it.

@@ -31,7 +31,7 @@
 | 017 | Three tables, with rules enforced by the database | Accepted |
 | 018 | Creating a pass is safe to repeat | Accepted |
 | 019 | `version` for edits, and `seen` never changes it | Accepted |
-| 020 | Retention: windows, expiry and cleanup | Accepted (rules); Planned (cron) |
+| 020 | Retention: windows, expiry and cleanup | Accepted |
 | 021 | Vendor opt-in and anonymous counts | Accepted |
 | 022 | Phone numbers: Nigerian mobiles, stored one way | Accepted |
 | 023 | Time is Lagos time, by arithmetic | Accepted |
@@ -62,6 +62,12 @@
 | 044 | Saved passes: check on read, forget on delete | Accepted |
 | 045 | The logbook: what it shows, its order, and when a saved pass is removed | Accepted |
 | 046 | The landing page: readable with no context, an example pass, the typed name carried over | Accepted |
+| 047 | Leaving the opt-in list: withdraw only, by the vendor link | Accepted |
+| 048 | The privacy notice, where it is linked, and the cleanup job | Accepted |
+| 049 | Settled wording, and one fact once on every screen | Accepted |
+| 050 | Large text, the landing headline, and a form that is sending | Accepted |
+| 051 | The rider can call the seller, and the pass number is letters and digits | Accepted |
+| 052 | Say what happens next, and never leave someone with nowhere to go | Accepted |
 
 ---
 
@@ -267,18 +273,18 @@
 **`GET` never writes.** "Opened" is a separate `POST`, which the page sends once, and only while the tab is visible (029). Link-preview robots fetch pages before any person looks, and must not count.
 
 ### 020. Retention: windows, expiry and cleanup
-**Status:** Accepted (rules); Planned (cron, T7.2). **Where:** `shared/windows.ts`, DATA_MODEL.md §5.
+**Status:** Accepted (cron built in T6.2). **Where:** `shared/windows.ts`, `worker/index.ts`, `worker/wrangler.jsonc`, DATA_MODEL.md §5.
 
-**Decision.** A delivery window is always 2 hours, starts at most 14 days ahead, and must end in the future. `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. Expired cards are already rejected by `authorize`. An hourly Cron Trigger will purge them (T7.2). Any window change sets `expires_at` again and clears the pending reschedule request.
+**Decision.** A delivery window is always 2 hours, starts at most 14 days ahead, and must end in the future. `expires_at` is `window_end + 72h`, capped at `created_at + 21 days`. Expired cards are already rejected by `authorize`. An hourly Cron Trigger deletes them. Any window change sets `expires_at` again and clears the pending reschedule request.
 
-**Consequences.** Until the cron exists, test cards in production persist. D1 Time Travel can still restore a deleted card for 7 days, and the privacy notice must say so.
+**Consequences.** D1 Time Travel can still restore a deleted card for 7 days, and the privacy notice says so.
 
 ### 021. Vendor opt-in and anonymous counts
 **Status:** Accepted. **Where:** `vendor_leads`, `daily_counts`, `worker/db/cards.ts`, `app/new/NewPass.tsx`.
 
-**Decision.** The create form has an unticked box: "DropNod may message me on WhatsApp about new features. My number is saved for this only if I tick this box." Ticking it stores the vendor's number in `vendor_leads` with `consent_version` `v1` (bump it if the wording changes). `daily_counts` holds anonymous totals per Lagos day, with no names or numbers.
+**Decision.** The create form has an unticked box: "DropNod may message me on WhatsApp about new features." Ticking it stores the vendor's number in `vendor_leads` with `consent_version` `v2` (bump it if the wording changes). `daily_counts` holds anonymous totals per Lagos day, with no names or numbers.
 
-**Open.** The opt-in has no privacy link yet, because the page does not exist (T7.x).
+**Since T6.2.** A link to `/privacy` sits under the box (048), and the number can be withdrawn (047). The sentence was shortened and the version raised in 049.
 
 ### 022. Phone numbers: Nigerian mobiles, stored one way
 **Status:** Accepted. **Where:** `shared/phone.ts`.
@@ -399,6 +405,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 ### 032. One-tap confirm
 **Status:** Accepted (T2.3). **Where:** `worker/routes/card.ts`, `worker/db/cards.ts` (`confirmCard`), `worker/lib/body.ts`, `lib/client/confirm.ts`, `components/CustomerPass.tsx`, BACKEND_CONTRACT.md §2, DESIGN.md.
 
+*Partly replaced by 052 (the customer’s message to the seller, and the rider’s reason line).*
+
 **Context.** The customer's yes is the first real change a link-holder can make. It must be safe to repeat, must not overwrite what the vendor changed meanwhile, and must not wipe place details that T2.4 will save.
 
 **Decision.**
@@ -409,7 +417,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **No yes for a time that is over.** The window must not have ended. The screen hides the button then, and the server refuses it too.
 - **Nothing animates before the server says yes.** Then the barrier lifts (600ms); with reduced motion the final state shows at once. There is no stamp (removed at the owner's request after seeing it on a phone).
 - **Failures are plain notices and the button stays**, because nothing was saved.
-- **The WhatsApp message to the vendor is optional and lives in the vendor's contact, with Call.** (The header and button wording below changed in 033.) Vendors have no other way to be told until their own screens exist, so the button stays, but it is not presented as a step: the pass is already confirmed. The message names the pass number. The header reads "No. KY3F" so it is not confused with the PIN. The heading on a confirmed pass is "You are confirmed". The awaiting sentence carries the time window (the When block is below the Yes button, and small phones must see the button without scrolling); the confirmed sentence does not, because the When block is right under it. Name boxes on `/new` ask the phone for capital letters (`autoCapitalize="words"`); names are shown as typed, because changing the case of a business name can break brands like iPhone Hub (found in review of the first phone screenshots).
+- **The WhatsApp message to the vendor is optional and lives in the vendor's contact, with Call.** (The header and button wording below changed in 033.) Vendors have no other way to be told until their own screens exist, so the button stays, but it is not presented as a step: the pass is already confirmed. The message names the pass number. The header reads "No. KY3F" so it is not confused with the PIN. The heading on a confirmed pass is "Delivery confirmed" (049). The awaiting sentence carries the time window (the When block is below the Yes button, and small phones must see the button without scrolling); the confirmed sentence does not, because the When block is right under it. Name boxes on `/new` ask the phone for capital letters (`autoCapitalize="words"`); names are shown as typed, because changing the case of a business name can break brands like iPhone Hub (found in review of the first phone screenshots).
 - **One shared body reader** (`worker/lib/body.ts`: 4 KB limit, JSON, Zod, field errors) is used by create and confirm, so later routes cannot forget a check.
 
 **Alternatives.** Allowing a yes after the window passed (rejected: misleads the rider); an error for a repeat yes (rejected: a second tab or a retry is normal on bad networks); a separate endpoint for place details (rejected: one confirm that carries optional details means a customer who leaves halfway has still confirmed).
@@ -420,6 +428,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 ### 033. One fact, once: the decluttered customer pass
 **Status:** Accepted (design review after T2.3). **Where:** `components/CustomerPass.tsx`, `CodeBlock.tsx`, `app/new/NewPass.tsx`, `SharePanel.tsx`, DESIGN.md.
+
+*Some wording or layout quoted below was changed by 049 and 050. Where they differ, 049 and 050 hold.*
 
 **Context.** On a phone the delivery PIN sat below When, From and Your rider, although it is what the customer needs with the rider at the door. Day, time, vendor and phone number were each written twice.
 
@@ -459,6 +469,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 ### 035. The rider pass: verdict first, check again on return
 **Status:** Accepted (T3.1). **Where:** `components/RiderPass.tsx`, `ContactBlock.tsx`, `lib/client/useCard.ts`, DESIGN.md.
+
+*The rider now has the seller’s number (051).*
 
 **Context.** A rider glances at the screen outdoors and may keep the tab open for hours.
 
@@ -515,6 +527,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 ### 038. The vendor's pass: read first, one verdict, share again
 **Status:** Accepted (T4.1). **Where:** `components/VendorPass.tsx`, `VerdictHeader.tsx`, `StaleBar.tsx`, `ShareButtons.tsx`, `app/v/`, DESIGN.md.
 
+*Some wording or layout quoted below was changed by 049 and 050. Where they differ, 049 and 050 hold.*
+
 **Context.** The vendor needs to see at a glance what is happening with a delivery, and to send its links again, before the controls (rider, new time, cancel, close without a PIN) exist.
 
 **Decision.**
@@ -570,6 +584,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 ### 041. The vendor's three answers: stale screens first, a window the pass can live to see
 **Status:** Accepted (T4.4). **Where:** `POST /api/card/reschedule/approve`, `POST /api/card/reschedule/decline`, `PUT /api/card/window` (`worker/routes/card.ts`; `approveReschedule`, `declineReschedule`, `changeWindow` in `worker/db/cards.ts`; `lifetimeCoversWindow` and `WINDOW_MESSAGES.TOO_OLD` in `shared/windows.ts`), BACKEND_CONTRACT, DATA_MODEL §3. The screen for them is ADR 042.
 
+*Some wording quoted below was changed by 049. Where they differ, 049 holds.*
+
 **Context.** The customer's request (040) stops the delivery. The vendor must be able to say yes to the time, say no, or choose another time, and none of these may overwrite a newer change or leave a pass that is deleted before its window.
 
 **Decision.**
@@ -616,6 +632,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 ### 043. Closing a pass: cancel, delivered without the PIN, delete
 **Status:** Accepted (T4.5). **Where:** `POST /api/card/cancel`, `POST /api/card/delivered-no-pin`, `DELETE /api/card` (`worker/routes/card.ts`; `cancelCard`, `markDeliveredNoPin`, `deleteCard` in `worker/db/cards.ts`), `noPinSchema` in `shared/schemas.ts`, `lib/client/vendorClose.ts`, `components/CloseBlock.tsx`, `components/Dialog.tsx`, BACKEND_CONTRACT, DATA_MODEL §3, DESIGN.md (`/v/#` as built in T4.5).
 
+*Some wording or layout quoted below was changed by 049 and 050. Where they differ, 049 and 050 hold.*
+
 **Context.** Some passes can never close the usual way: a locked PIN (036), a customer who never replies (037), a delivery that is called off, or a pass the vendor simply wants gone. Only the vendor can end these, and each ending is final or erases data, so each must be exact, and a closing without the PIN must be honest about it.
 
 **Decision.**
@@ -661,7 +679,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **Decisions.**
 - **One `GET /api/card` per saved pass, six at a time.** No new endpoint: the server never learns which passes belong together.
 - **Shown: today and upcoming, plus older passes still open**, which the vendor still has to close.
-- **Order:** new time asked for, PIN locked, other open passes, then delivered and cancelled; earliest window first in each group.
+- **Order:** new time asked for, PIN locked, open passes still to come, open passes whose time has passed, then delivered and cancelled; earliest window first in each group. *(Passed passes were mixed in with the other open ones at first, so a busy seller had to scroll past old rows to reach today's. A new time asked for, or a locked PIN, stays on top even when its time has passed. A pass that could not be checked stays with the ones still to come, since the saved time may be out of date.)*
 - **A saved pass is removed only on a 404 with `GONE`** (or a link too malformed to open). Offline, timeout, rate limit, server errors and any other answer keep it, so a broken deploy cannot empty the list.
 - **A pass that could not be checked is still listed**, from what the device saved, and is never filtered out.
 - **Blocked storage is its own result**, not an empty logbook.
@@ -674,6 +692,8 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 ### 046. The landing page: readable with no context, an example pass, the typed name carried over
 **Status:** Accepted (T6.1). **Where:** `app/page.tsx`, `components/PassPreview.tsx`, `lib/client/draftName.ts`, `app/new/NewPass.tsx`.
+
+*Some wording or layout quoted below was changed by 049 and 050. Where they differ, 049 and 050 hold.*
 
 **Context.** A stranger may arrive knowing nothing: not what a delivery pass is, and not that DropNod sends no riders. The page must make sense without JavaScript (BUILD_PLAN T6.1).
 
@@ -689,6 +709,123 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Consequences.** `/new` itself still needs JavaScript, so without it "Make a delivery pass" opens a form that cannot be sent. The wording is a first draft.
 
+### 047. Leaving the opt-in list: withdraw only, by the vendor link
+**Status:** Accepted (T6.2). **Where:** `worker/routes/card.ts`, `worker/db/cards.ts`, `lib/client/contact.ts`.
+
+**Context.** The contract allowed `PUT` or `DELETE /api/card/contact`. The build plan asks only for withdrawal, and phone numbers are never verified.
+
+**Decisions.**
+- **Only `DELETE` is built.** Joining the list happens through the unticked box when a pass is made. A `PUT` would add a second way to put a stranger's number on it.
+- **No `version` and no body.** It changes the list, not the pass, so it cannot conflict with an edit.
+- **Any status.** A finished pass can still be used to leave.
+
+**Known limit.** Someone can make a pass with another vendor's number, see that it is on the list and remove it. The list is only for DropNod's own messages, so the harm is small and there is no verification.
+
+### 048. The privacy notice, where it is linked, and the cleanup job
+**Status:** Accepted (T6.2). **Where:** `app/privacy/page.tsx`, `components/ContactOptOut.tsx`, `app/v/VendorScreen.tsx`, `worker/index.ts`.
+
+*Some wording or layout quoted below was changed by 049 and 050. Where they differ, 049 and 050 hold.*
+
+**Context.** The notice says passes are deleted, so something has to delete them. It was also needed where people type their details.
+
+**Decisions.**
+- **The cleanup moved here from T7.2,** so the notice is true on the day it goes live. It runs hourly and logs only how many passes it removed.
+- **The notice is a static page in plain words.** Its deletion times come from `shared/windows.ts`, so they cannot drift from the rules.
+- **Linked from three places:** the foot of `/`, above "Create pass" on `/new`, and the customer's directions form. The two forms open it in a new tab so nothing typed is lost.
+- **"Stop contacting me" sits under the vendor's pass, not inside it,** because it is about the vendor's number, not this delivery. It shows only when the number is on the list.
+- **The notice names the controller as "DropNod"** and gives an email address.
+
+**Known limit.** The wording has not been checked by a lawyer. The Nigeria Data Protection Act 2023 asks a notice to identify the controller, and "DropNod" may need to become a person's or a registered business name.
+
+### 049. Settled wording, and one fact once on every screen
+**Status:** Accepted (screen-by-screen review after T6.2). **Where:** DESIGN.md §3, §5 and §7, the components named there, `worker/db/cards.ts` (`CONSENT_VERSION`).
+
+*Partly replaced by 052 (the customer’s message to the seller, and the rider’s reason line).*
+
+**This is settled.** Joshua approved it after a review of every screen and state. Do not reword or re-add any of it while building later slices. To change it, ask him, then add a record that supersedes this one. It overrides older wording quoted in earlier records.
+
+**Words.** Use the first column on screen.
+
+| Say | Not | Why |
+|---|---|---|
+| seller | vendor | People who sell say "seller". Code, API, database and docs still say `vendor` |
+| Do not go | Do not leave | "Do not leave" reads as "stay where you are", also after arriving |
+| Confirmed (seller's verdict) | Expected | Expected by whom, and what? |
+| Delivery confirmed (customer's heading) | You are confirmed | A delivery is confirmed, not a person |
+| parcel, in "Your parcel was set for …" and "Your parcel has arrived." | the item's name there | Item text can be anything, and "Your Sneakers has arrived" is wrong |
+| Finish without the PIN | Close this pass | "Close" reads as closing the page |
+| Delete this pass | Remove this pass | It is for good, and matches the "Delete pass" button |
+| Couldn’t check | Not checked | "Not checked" reads as the customer not having checked |
+| Not saved yet. Don’t leave until it is. | Not yet recorded. Stay here until it is. | Says what to do in plain words (here "leave" means leave the customer, which is right) |
+| {Tunde} has not opened the link. | Not opened yet. | Says who and what |
+| Location is off. | No problem. | Say what happened |
+| Send the links again | Send again | Says what is sent |
+| withdraw consent you gave | take back a yes you gave | It did not read as plain English |
+
+**The landing page lines** are in DESIGN.md §5. The headline says "your customer is in", not "they’re in"; each of the three steps names who does what for whom.
+
+**One fact once.**
+- The seller's pass writes both numbers out above, so the send buttons there carry no "Opens WhatsApp with …’s number" line. The line stays on the screen after creating a pass, and whenever a button opens WhatsApp's contact picker.
+- On the seller's pass, "Send to customer" is solid only while the customer has not answered.
+- A rider whose time has passed reads "Call first" and the time. No "Call Tunde before you leave." under it, because the heading and the Call button already say so. Without a customer number, "Ask {seller} before you leave." stays.
+- The empty logbook says "Nothing going out today." and leaves "Create a pass" to the button.
+- The opt-out is one line and an underlined button under the pass, with no box or heading.
+- One exception the other way: a locked PIN's line does not give the time, so a locked pass whose time has passed shows the time in its header.
+
+**The opt-in tick** reads "DropNod may message me on WhatsApp about new features." The sentence "My number is saved for this only if I tick this box." said what an unticked box already means. `CONSENT_VERSION` is now `v2`; rows stored as `v1` keep that value. Change the version with any change to the sentence.
+
+**Privacy links inside a form** sit in the line of text, with padding for a finger, not on a separate tall row.
+
+**Reconsider if** real sellers, customers or riders misread a line.
+
+### 050. Large text, the landing headline, and a form that is sending
+**Status:** Accepted (the same review). **Where:** `components/Button.tsx`, `ContactBlock.tsx`, `app/page.tsx`, `app/new/NewPass.tsx`.
+
+**Decisions.**
+- **A button's icon never shrinks** (`[&>svg]:shrink-0`), so wrapping text cannot squash it.
+- **A phone number stays on one line and shrinks on a narrow screen** (`min(1.25rem, 8.5vw)`), so it does not touch the pass edge at 200% text.
+- **The landing headline is 40px on every width** (30px under 700px high). At 64px on a desktop the longer line broke into five.
+- **A form that is sending is not re-checked.** Switching its boxes off blurs the focused one, and switched-off boxes read as empty, so every box turned red after a failed send. `/new` ignores blur while its `fieldset` is disabled (`tests/new-pass.test.tsx`). Any form that disables a `fieldset` and checks on blur must do the same.
+
+**Not checked.** Large text was checked by raising the root size in a desktop browser, not with a phone's own setting.
+
+### 051. The rider can call the seller, and the pass number is letters and digits
+**Status:** Accepted (walkthrough after T6.2). **Where:** `worker/lib/serialize.ts`, `shared/card.ts`, `app/privacy/page.tsx`, BACKEND_CONTRACT §3, DATA_MODEL.
+
+**Context.** A rider whose customer left no number, and had not replied, was told "Ask {seller} before you leave" with no way to do it. Separately, some passes were numbered like "-K2F", because the number was cut straight from a URL-safe id.
+
+**Decisions.**
+- **The rider's card carries `vendorPhone`.** The seller's name was already there, and the seller sends the rider the link from their own WhatsApp. This replaces the line in 035 that kept the number off the rider's card.
+- **The privacy notice and the hint under the number on `/new` say so.**
+- **The pass number is the first four letters or digits of the card id.** It is display only and never stored, so a few existing passes show a new number.
+
+**Consequences.** Anyone holding a rider link can see the seller's number. A replaced rider link stops working, as before.
+
+**Reconsider if** sellers do not want riders to have their number.
+
+### 052. Say what happens next, and never leave someone with nowhere to go
+**Status:** Accepted (walkthrough after T6.2). **Where:** `components/CustomerPass.tsx`, `RiderPass.tsx`, `SharePanel.tsx`, `Logbook.tsx`, `app/page.tsx`, DESIGN.md.
+
+**Context.** Walking the app as the seller, the customer and the rider showed points where people would stop: the seller is not told of a yes, the customer does not know what Yes gives, the rider had nobody to call, and two seller screens had no way onward.
+
+**Decisions.**
+- **The customer is offered "Tell {seller} you said yes"** under the PIN, while the time has not passed. This replaces the quiet WhatsApp button in the seller's contact (032), which most people would not reach. It stays optional, and stays a `secondary` button.
+- **Before Yes:** "Tap Yes to get your delivery PIN." **After:** "Open this link again to see your PIN."
+- **"Next: tell the rider where to stop" looks like a button,** not an underlined line. It is 44px, smaller than a full button, so the PIN is not pushed down.
+- **"No directions yet. Call {name} to ask." has its second sentence only under GO** (one fact once, 049).
+- **Buttons have 16px side padding, fixed in px,** so large text does not squeeze a label to one word per line (050).
+- **The rider always has the seller's contact** under the customer's, on open passes, and the reason lines say "Call {name}" for whoever has a number. This replaces the "Ask {seller}" line in 049.
+- **"Your pass is ready" has "See this delivery".**
+- **The delivery list keeps "Create a pass"** under its rows.
+- **The landing page has more room on phones** (looser headline, wider gaps). From 768px it is unchanged.
+
+- **That message says "I can receive my {item} …",** not "I have confirmed my {item}", which did not say what was confirmed.
+- **Messages put "on" before a date** ("on Tue 22 Dec"), and nothing before "today" or "tomorrow".
+
+**Consequences.** DropNod still messages nobody. A seller only hears of a yes if the customer sends the message, or if the seller opens the pass.
+
+**Reconsider if** customers find the message button confusing, or sellers still miss replies.
+
 ## Changes of mind
 
 | What | Was | Became | Why |
@@ -702,6 +839,12 @@ The greeting is chosen when the pass is created. Names are first names only. The
 | Date box | the phone's own | our own `DateField` | Format and placement differed per phone |
 | Tick box | the browser's own | `.tick` | Invisible on iPhone in dark mode |
 | `FormEvent` | React `FormEvent` | `SubmitEvent` and `SyntheticEvent` | Deprecated type |
+| Opt-in sentence | with "My number is saved for this only if I tick this box.", `v1` | one sentence, `v2` | An unticked box already says it (049) |
+| Screen wording | "vendor", "Do not leave", "Expected", "Close this pass" and more | the glossary in 049 | Review of every screen for vague lines |
+| Landing headline size | 64px from 1024px | 40px | Five lines on a desktop (050) |
+| Seller’s number on the rider’s card | never sent | sent | The rider had nobody to call (051) |
+| Delivery list order | open passes together, earliest first | time passed below the ones still to come | Old rows hid today’s (045) |
+| Customer’s message to the seller | a WhatsApp button in the seller’s contact | a button under the PIN | It was at the bottom of a long page (052) |
 | New-time request | shown only with a requested time | also with a note alone | A note-only request showed nothing |
 | Who can deliver with a PIN | awaiting and confirmed passes | confirmed passes only | The customer sees the PIN only after saying yes, so on an awaiting pass it could only be guessed (036) |
 | Customer pass order | When, From, Rider, PIN | PIN under the barrier, time in the header | The PIN was far down and facts repeated |
@@ -715,10 +858,9 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - Confirm `dropnod.pages.dev`, a domain and an X handle.
 - Node 26 compatibility, and the ESLint 10 peer warning.
 - The free plan's rate-limiting binding (T7.2).
-- The privacy page and its link from the opt-in.
+- Whether the privacy notice must name a person or business, and a lawyer's read of it (048).
 - `/new` without JavaScript shows a form that cannot be sent, with no message saying why (046).
-- The cron purge (T7.2). Until then, test cards in production persist.
 - A "may be out of date" state for offline after a page has loaded, and refresh on focus.
-- DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, cron, log check).
+- DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, log check).
 - Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. The rider link was opened from WhatsApp on an iPhone (seen during the T3.3 check). T4.1 (the vendor pass) was checked in a browser against a local site: every state, the customer's WhatsApp message from "Send to customer", and the rider screen after its header was shared with the vendor pass. It has not been checked on the deployed site or an Android phone. The pass number on every screen is the first four characters of the card id (`serialize.ts`), so it can contain `_` and `-` and look-alike characters (0 and O, 1 and l and I), although people are meant to read it out. It is display only, so it could be made from a clearer alphabet with no migration; this is a contract change and has not been decided. T3.2 (deliver) and T3.3 (PIN entry) were checked on the deployed site on an iPhone: a wrong PIN with the tries left, the locked state, and "not yet recorded" in airplane mode. A successful delivery was not seen on a phone, and neither was an Android phone. Whether the phone keyboard now stays up after a wrong PIN on an iPhone (037) is not yet checked. The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless; the test that tampers with a signature now changes the first character.
 - Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.

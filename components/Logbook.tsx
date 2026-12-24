@@ -48,7 +48,7 @@ function RowBadge({ row }: { row: LogbookRow }) {
   if (row.kind === "unchecked") {
     return (
       <Badge tone="plain" icon={<CloudSlashIcon aria-hidden="true" weight="bold" size={20} className="shrink-0" />}>
-        Not checked
+        Couldn’t check
       </Badge>
     );
   }
@@ -151,7 +151,7 @@ export function Logbook() {
           {view.stale && <StaleBar checking={checking} onCheck={checkAgain} />}
           {!view.stale && failure && (
             <div className="mb-4 flex flex-col gap-3">
-              <Notice tone="plain">{failure} Passes marked “Not checked” show saved times, which may be old.</Notice>
+              <Notice tone="plain">{failure} Passes marked “Couldn’t check” show saved times, which may be old.</Notice>
               <Button variant="secondary" onClick={checkAgain} disabled={checking} aria-busy={checking}>
                 {checking ? "Checking…" : "Check again"}
               </Button>
@@ -159,14 +159,17 @@ export function Logbook() {
           )}
 
           {rows.length > 0 ? (
-            <ul className="rounded-pass border-2 border-ink">
-              {rows.map((row) => (
-                <Row key={row.pass.vendorLink} row={row} now={view.now} />
-              ))}
-            </ul>
+            <div className="flex flex-col gap-4">
+              <ul className="rounded-pass border-2 border-ink">
+                {rows.map((row) => (
+                  <Row key={row.pass.vendorLink} row={row} now={view.now} />
+                ))}
+              </ul>
+              {createLink}
+            </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <p className="text-balance text-lead">Nothing going out today. Create a pass.</p>
+              <p className="text-balance text-lead">Nothing going out today.</p>
               <p className="text-ink-soft">Only passes made in this browser show here.</p>
               {createLink}
             </div>

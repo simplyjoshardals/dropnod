@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Settled decisions: read before changing anything
+
+- `docs/DECISIONS.md` records why things are as they are. Do not undo a decision while building something else. If a task seems to need it, say so and ask first.
+- Screen wording and the "one fact once" rules are settled in DECISIONS 049; large text and forms in 050. `docs/DESIGN.md` is the source for what each screen says. Where an older line in any doc differs, these hold.
+- Docs change in the same patch as the code (DECISIONS 030).

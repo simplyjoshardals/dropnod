@@ -60,13 +60,17 @@ async function inTurns<T, R>(items: T[], limit: number, work: (item: T) => Promi
   return results;
 }
 
-/** New time asked for, then PIN locked (only the vendor can fix it), then open passes, then finished ones. */
+/**
+ * New time asked for, then PIN locked (only the vendor can fix it), then open passes still to come, then open ones
+ * whose time has passed (still to close, but not ahead of today's), then finished ones.
+ */
 function rank(row: LogbookRow): number {
   if (row.kind === "unchecked") return 2;
   const { status, pinLocked } = row.card;
   if (status === "RESCHEDULE_REQUESTED") return 0;
   if (status === "CONFIRMED" && pinLocked) return 1;
-  return isFinal(status) ? 3 : 2;
+  if (isFinal(status)) return 4;
+  return row.card.serverNow >= row.card.windowEnd ? 3 : 2;
 }
 
 /** The server's window wins: the saved one is out of date after a new time was set. */

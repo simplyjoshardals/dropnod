@@ -1,5 +1,7 @@
 # Design Directions: Delivery Coordination Card
 
+*An early exploration. The wording quoted here is out of date: DESIGN.md and DECISIONS 049 hold.*
+
 *Prompt 4, steps 1 and 2. NEW PROJECT mode. Drafted 9 December 2026.*
 
 ## 1. Screens and states

@@ -24,7 +24,7 @@ describe("the landing page", () => {
     html.innerHTML = renderToString(<Home />);
     const text = html.textContent ?? "";
     for (const line of [
-      "Make sure they’re in before your rider leaves",
+      "Make sure your customer is in before your rider leaves",
       "DropNod isn’t a courier",
       "For Tunde",
       "Example",
@@ -32,18 +32,18 @@ describe("the landing page", () => {
       "Free. No sign-up. No app to install.",
       "Fill in one short form.",
       "gets a 4-digit PIN",
-      "Enters that PIN at handover.",
+      "Enters the customer’s PIN when handing over the parcel.",
     ]) {
       expect(text).toContain(line);
     }
-    expect(html.querySelector('a[href^="/new"]')?.textContent).toBe("Make this pass");
+    expect(html.querySelector('a[href^="/new"]')?.textContent).toBe("Make a delivery pass");
   });
 
   it("has one button to make a pass, and a way back for a vendor", () => {
     render(<Home />);
-    expect(screen.getByRole("link", { name: "Make this pass" }).getAttribute("href")).toMatch(/^\/new\/?$/);
+    expect(screen.getByRole("link", { name: "Make a delivery pass" }).getAttribute("href")).toMatch(/^\/new\/?$/);
     expect(screen.getByRole("link", { name: "Your deliveries" }).getAttribute("href")).toMatch(/^\/v\/?$/);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Make sure they’re in before your rider leaves");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Make sure your customer is in before your rider leaves");
   });
 
   it("prints the first name onto the example pass as it is typed", () => {

@@ -11,7 +11,7 @@ afterEach(cleanup);
 const START = Date.UTC(2026, 11, 15, 13, 0, 0) / 1000;
 const card = (over: Partial<RiderCard> = {}): RiderCard =>
   ({
-    role: "r", passNo: "ky3f", status: "CONFIRMED", version: 2, item: "sneakers", vendorName: "Ada's Closet",
+    role: "r", passNo: "ky3f", status: "CONFIRMED", version: 2, item: "sneakers", vendorName: "Ada's Closet", vendorPhone: "2348030000001",
     buyerName: "Tunde Bello", buyerPhone: "2348031234567", windowStart: START, windowEnd: START + 7200,
     serverNow: START - 3600, rider: null, pinTriesLeft: 5, landmark: "Blue gate", gateCode: "B-2291",
     instruction: null, lat: null, lng: null, ...over,
@@ -54,7 +54,7 @@ describe("PinEntry typing", () => {
     confirm();
     await screen.findByText("Enter all 4 digits.");
     expect(deliver).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(box());
+    await vi.waitFor(() => expect(document.activeElement).toBe(box())); // focus moves in an effect, just after the element appears
   });
 });
 
@@ -72,7 +72,7 @@ describe("PinEntry outcomes", () => {
     confirm();
     await screen.findByText("That PIN is not correct. 3 tries left.");
     expect(box().value).toBe("");
-    expect(document.activeElement).toBe(box());
+    await vi.waitFor(() => expect(document.activeElement).toBe(box())); // focus moves in an effect, just after the element appears
     // The notice says it, so the line under the box is not repeated; typing again brings that line back.
     expect(screen.getAllByText(/3 tries left/)).toHaveLength(1);
     type("5");
@@ -87,9 +87,9 @@ describe("PinEntry outcomes", () => {
     (document.activeElement as HTMLElement | null)?.blur();
     confirm();
     await screen.findByRole("button", { name: "Checking…" });
-    expect(document.activeElement).toBe(box());
+    await vi.waitFor(() => expect(document.activeElement).toBe(box())); // focus moves in an effect, just after the element appears
     await act(async () => finish({ kind: "wrong", triesLeft: 4 }));
-    expect(document.activeElement).toBe(box());
+    await vi.waitFor(() => expect(document.activeElement).toBe(box())); // focus moves in an effect, just after the element appears
   });
 
   it("makes the last tries stand out", () => {
@@ -174,7 +174,7 @@ describe("PinEntry outcomes", () => {
     expect(deliver).toHaveBeenCalledTimes(1);
     type("5678"); // the box is not read-only (that would close the phone keyboard), but typing is ignored
     expect(box().value).toBe("1234");
-    expect(document.activeElement).toBe(box());
+    await vi.waitFor(() => expect(document.activeElement).toBe(box())); // focus moves in an effect, just after the element appears
     await act(async () => finish({ kind: "wrong", triesLeft: 4 }));
     expect(screen.getByRole("button", { name: "Confirm delivery" })).toBeTruthy();
   });

@@ -35,7 +35,7 @@ describe("deliverOutcome", () => {
     expect(deliverOutcome({ kind: "timeout" })).toEqual({ kind: "not-recorded", message: DELIVER_MESSAGES.timeout });
     expect(deliverOutcome(error(503, "UNAVAILABLE"))).toEqual({ kind: "not-recorded", message: DELIVER_MESSAGES.serverDown });
     expect(deliverOutcome(error(429, "RATE_LIMITED"))).toEqual({ kind: "not-recorded", message: DELIVER_MESSAGES.rateLimited });
-    for (const message of Object.values(DELIVER_MESSAGES)) expect(message).toContain("Not yet recorded");
+    for (const message of Object.values(DELIVER_MESSAGES)) expect(message).toContain("Not saved yet");
   });
 
   it("reports tries left for a wrong PIN, and locked", () => {

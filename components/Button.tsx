@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 const base =
-  "flex min-h-14 w-full items-center justify-center gap-2 rounded-control px-6 py-2 text-lead font-bold disabled:cursor-wait";
+  "flex min-h-14 w-full items-center justify-center gap-2 rounded-control px-[16px] py-2 text-lead font-bold disabled:cursor-wait [&>svg]:shrink-0";
 const variants = {
   primary: "bg-ink text-ground",
   secondary: "border-2 border-ink text-ink",

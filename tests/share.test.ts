@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  customerMessage, firstName, greeting, riderMessage, type ShareCard, whatsappUrl, yourLinkMessage,
-} from "@/lib/client/share";
+import { customerMessage, firstName, greeting, newTimeMessage, riderMessage, type ShareCard, vendorReplyMessage, whatsappUrl, yourLinkMessage } from "@/lib/client/share";
 
 // 13 Dec 2026, 00:00 in Lagos.
 const MID = Date.UTC(2026, 11, 12, 23, 0, 0) / 1000;
@@ -106,5 +104,17 @@ describe("whatsappUrl", () => {
   });
   it("keeps only digits of a number", () => {
     expect(whatsappUrl("+234 803-123-4567", "x")).toBe("https://wa.me/2348031234567?text=x");
+  });
+});
+
+describe("a day further off than tomorrow", () => {
+  const WINDOW = 1_798_117_200;
+  const later = { vendorName: "Ada's Closet", buyerName: "Tunde", item: "sneakers", windowStart: WINDOW, rider: null };
+
+  it("reads as a sentence, with “on” before the date", () => {
+    const threeDaysBefore = WINDOW - 3 * 86_400;
+    expect(customerMessage(later, "L", threeDaysBefore)).toMatch(/is sending your sneakers on \w{3} \d+ \w{3}, /);
+    expect(vendorReplyMessage(later, threeDaysBefore)).toMatch(/I can receive my sneakers on \w{3} \d+ \w{3}, /);
+    expect(newTimeMessage(later, "L", threeDaysBefore, "approved")).toMatch(/will come on \w{3} \d+ \w{3}, /);
   });
 });

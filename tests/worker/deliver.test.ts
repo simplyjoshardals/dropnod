@@ -58,7 +58,7 @@ const deliver = (token: string | undefined, pin: unknown) => post("/api/card/del
 const WRONG = (n: number) => String(n).padStart(4, "0"); // 0000 to 0019: none is the real PIN
 
 const RIDER_KEYS = [
-  "buyerName", "buyerPhone", "item", "passNo", "pinTriesLeft", "rider", "role", "serverNow", "status", "vendorName",
+  "buyerName", "buyerPhone", "item", "passNo", "pinTriesLeft", "rider", "role", "serverNow", "status", "vendorName", "vendorPhone",
   "version", "windowEnd", "windowStart", "gateCode", "instruction", "landmark", "lat", "lng",
 ].sort();
 

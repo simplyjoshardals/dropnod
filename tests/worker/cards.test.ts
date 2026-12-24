@@ -170,7 +170,7 @@ describe("POST /api/cards: opt-in and counts", () => {
     expect(count("vendor_leads")).toBe(1);
     expect(ctx.sqlite.prepare("SELECT phone, consent_version FROM vendor_leads").get()).toMatchObject({
       phone: "2348031234567",
-      consent_version: "v1",
+      consent_version: "v2",
     });
   });
 

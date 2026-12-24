@@ -152,7 +152,7 @@ Many actions, familiar work.
   - Depends on: T4.1
 - [x] **T4.3 Customer asks for a new time** (2h)
   - Build: Endpoint and form, and the "I need a new time" button on `/c/` beside Yes
-  - Done when: Rider sees DO NOT LEAVE
+  - Done when: Rider sees DO NOT GO
   - Depends on: T2.3
 - [x] **T4.4 Approve, decline, change window** (6h)
   - Build: Three endpoints, expiry recomputed, reschedule fields cleared; and on `/v/#` the vendor's buttons for them: under "Time they asked for", Approve, "Set another time" (day and window picker) and "Keep the old time"; "Change time" on a pass with no request; notices for conflict, not allowed, a time that has passed, a pass too old for the time, offline and slow; after any answer, a block that says what holds now and sends the customer the news
@@ -188,8 +188,8 @@ What strangers see.
   - Build: Working pass that prints a typed name, one button, three short plain lines
   - Done when: Makes sense without JavaScript
   - Depends on: T0.3
-- [ ] **T6.2 Privacy and opt-in** (2h)
-  - Build: `/privacy` (include the 7-day database history), unticked box, withdraw endpoint
+- [x] **T6.2 Privacy and opt-in** (2h)
+  - Build: `/privacy` (include the 7-day database history), unticked box, withdraw endpoint and button, hourly cleanup of expired cards (moved from T7.2)
   - Done when: Opt-in row survives card deletion; withdrawal removes it
   - Depends on: T1.4
 - [ ] **T6.3 Previews and growth prompt** (2h)
@@ -215,9 +215,9 @@ Required before you publish.
   - Build: Offline, slow, rate limited, server down, window passed
   - Done when: Each can be triggered and looks designed
   - Depends on: T4.5
-- [ ] **T7.2 Limits, purge and counts** (3h) · RISKY
-  - Build: Rate-limit binding, hourly cron, daily counts
-  - Done when: Expired cards are deleted; counts hold no personal data
+- [ ] **T7.2 Limits and counts** (3h) · RISKY
+  - Build: Rate-limit binding, check the daily counts (the hourly cleanup was built in T6.2)
+  - Done when: Repeated calls are limited; counts hold no personal data
   - Depends on: T3.2
 - [ ] **T7.3 Accessibility and weight** (2h)
   - Build: Axe checks, keyboard, screen reader pass, bundle size

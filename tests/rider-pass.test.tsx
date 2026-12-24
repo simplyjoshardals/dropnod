@@ -13,7 +13,7 @@ afterEach(() => {
 const START = Date.UTC(2026, 11, 15, 13, 0, 0) / 1000;
 const card = (over: Partial<RiderCard> = {}): RiderCard =>
   ({
-    role: "r", passNo: "ky3f", status: "CONFIRMED", version: 2, item: "sneakers", vendorName: "Ada's Closet",
+    role: "r", passNo: "ky3f", status: "CONFIRMED", version: 2, item: "sneakers", vendorName: "Ada's Closet", vendorPhone: "2348030000001",
     buyerName: "Tunde Bello", buyerPhone: "2348031234567", windowStart: START, windowEnd: START + 7200,
     serverNow: START - 3600, rider: null, pinTriesLeft: 5,
     landmark: "Blue gate", gateCode: "B-2291", instruction: "Ring twice.", lat: 6.5, lng: 3.3, ...over,
@@ -28,8 +28,8 @@ describe("riderVerdict", () => {
     const word = (over: Partial<RiderCard>) => `${riderVerdict(card(over)).word}/${riderVerdict(card(over)).tone}`;
     expect(word({})).toBe("Go/go");
     expect(word({ status: "AWAITING_BUYER" })).toBe("No reply yet/wait");
-    expect(word({ status: "RESCHEDULE_REQUESTED" })).toBe("Do not leave/stop");
-    expect(word({ status: "CANCELLED" })).toBe("Do not leave/stop");
+    expect(word({ status: "RESCHEDULE_REQUESTED" })).toBe("Do not go/stop");
+    expect(word({ status: "CANCELLED" })).toBe("Do not go/stop");
     expect(word({ status: "DELIVERED", serverNow: START + 9000 })).toBe("Delivered/go");
     expect(word({ serverNow: START + 7200 })).toBe("Call first/wait");
     expect(word({ status: "AWAITING_BUYER", serverNow: START + 7200 })).toBe("Call first/wait");
@@ -39,11 +39,11 @@ describe("riderVerdict", () => {
   });
   it("writes the old time inside the sentence, not as a new one", () => {
     expect(riderVerdict(card({ serverNow: START + 7200 })).line).toBe(
-      "The time was today, 2PM to 4PM. Call first.",
+      "The time was today, 2PM to 4PM.",
     );
   });
   it("sends the rider to the vendor when there is no customer number to call", () => {
-    expect(riderVerdict(card({ status: "AWAITING_BUYER", buyerPhone: null })).line).toBe("Ask Ada's Closet before you leave.");
+    expect(riderVerdict(card({ status: "AWAITING_BUYER", buyerPhone: null })).line).toBe("Call Ada's Closet before you leave.");
   });
 });
 
@@ -64,8 +64,8 @@ describe("RiderPass", () => {
   });
   it("leaves out what is missing and says when there is nothing", () => {
     show({ gateCode: null, landmark: null, instruction: null, lat: null, lng: null, buyerPhone: null });
-    expect(screen.getByText("No directions yet.")).toBeTruthy();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(/^No directions yet\./)).toBeTruthy();
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual(["Call Ada's Closet"]); // no customer number, so the seller (051)
     expect(screen.queryByRole("heading", { name: /Gate code|Where to stop/ })).toBeNull();
   });
   it("keeps a long gate code whole", () => {

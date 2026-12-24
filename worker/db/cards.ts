@@ -6,7 +6,7 @@ import type { CardRow } from "../lib/types";
 import { countStatement } from "./counts";
 
 /** Bump when the wording of the "may we contact you" tick-box changes. */
-export const CONSENT_VERSION = "v1";
+export const CONSENT_VERSION = "v2";
 
 export interface NewCard {
   requestId: string;
@@ -75,6 +75,20 @@ export async function createCard(db: D1Database, input: NewCard, now: number): P
     }
   }
   return { card, created };
+}
+
+/** Takes the number off the opt-in list. Deleting a number that is not on it changes nothing. */
+export async function deleteLead(db: D1Database, phone: string): Promise<void> {
+  await db.prepare("DELETE FROM vendor_leads WHERE phone = ?1").bind(phone).run();
+}
+
+/**
+ * The hourly cleanup: removes every pass whose time to live is over. `authorize` already refuses these, so this is
+ * what removes the names and numbers. The opt-in list is a separate table and is not touched. Returns how many went.
+ */
+export async function purgeExpiredCards(db: D1Database, now: number): Promise<number> {
+  const removed = await db.prepare("DELETE FROM cards WHERE expires_at <= ?1").bind(now).run();
+  return removed.meta.changes;
 }
 
 export async function hasLead(db: D1Database, phone: string): Promise<boolean> {

@@ -14,7 +14,7 @@ export type ErrorCode =
   | "UNAVAILABLE";
 
 export interface BaseCard {
-  /** First 4 characters of the card id. Display only. */
+  /** First 4 letters or digits of the card id. Display only. */
   passNo: string;
   version: number;
   status: Status;
@@ -58,9 +58,10 @@ export interface CustomerCard extends BaseCard, Place {
   reschedule: { windowStart: number | null; note: string | null } | null;
 }
 
-/** What the rider's link shows. Never the PIN, never the vendor's phone, never a link. */
+/** What the rider's link shows. Never the PIN, never a link. */
 export interface RiderCard extends BaseCard, Place {
   role: "r";
+  vendorPhone: string;
   buyerPhone: string | null;
   pinTriesLeft: number;
 }

@@ -27,7 +27,7 @@ export interface VendorCloses {
 
 type Options = { timeoutMs?: number; fetchImpl?: typeof fetch };
 
-/** The vendor cancels the delivery. The customer sees Cancelled and the rider sees DO NOT LEAVE when their pages ask next. */
+/** The vendor cancels the delivery. The customer sees Cancelled and the rider sees DO NOT GO when their pages ask next. */
 export async function cancelDelivery(token: string, version: number, options: Options = {}): Promise<AnswerOutcome> {
   const checked = versionOnlySchema.safeParse({ version });
   if (!checked.success) return { kind: "invalid", fields: fieldErrors(checked.error) };

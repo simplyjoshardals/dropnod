@@ -52,7 +52,7 @@ const word = (over: Partial<VendorCard>) => {
 describe("vendorVerdict", () => {
   it("names every status", () => {
     expect(word({ status: "AWAITING_BUYER" })).toBe("No reply/wait");
-    expect(word({ status: "CONFIRMED" })).toBe("Expected/go");
+    expect(word({ status: "CONFIRMED" })).toBe("Confirmed/go");
     expect(word({ status: "RESCHEDULE_REQUESTED" })).toBe("Wants a new time/wait");
     expect(word({ status: "DELIVERED", delivered: { at: START, via: "PIN", reason: null } })).toBe("Delivered/go");
     expect(word({ status: "CANCELLED" })).toBe("Cancelled/stop");
@@ -66,7 +66,7 @@ describe("vendorVerdict", () => {
   it("flags a locked PIN above everything else, naming the rider", () => {
     expect(word({ pinLocked: true })).toBe("PIN locked/stop");
     expect(word({ pinLocked: true, serverNow: START + 7200 })).toBe("PIN locked/stop");
-    expect(vendorVerdict(card({ pinLocked: true })).line).toBe("Musa used all 5 tries. Only you can close this pass now.");
+    expect(vendorVerdict(card({ pinLocked: true })).line).toBe("Musa used all 5 tries. Only you can mark it delivered or cancel it.");
     expect(vendorVerdict(card({ pinLocked: true, rider: null })).line).toContain("The rider used all 5 tries");
   });
 
@@ -82,7 +82,7 @@ describe("vendorVerdict", () => {
 describe("VendorPass", () => {
   it("shows whether the customer opened their link", () => {
     show();
-    expect(screen.getByText("Not opened yet.")).toBeTruthy();
+    expect(screen.getByText("Tunde has not opened the link.")).toBeTruthy();
     cleanup();
     show({ buyerSeenAt: START - 7200 });
     expect(screen.getByText("Opened today, 12:00PM.")).toBeTruthy();
@@ -90,7 +90,7 @@ describe("VendorPass", () => {
 
   it("does not talk about the link once the delivery is over", () => {
     show({ status: "CANCELLED" });
-    expect(screen.queryByText("Not opened yet.")).toBeNull();
+    expect(screen.queryByText("Tunde has not opened the link.")).toBeNull();
     cleanup();
     show({ status: "DELIVERED", delivered: { at: START, via: "PIN", reason: null }, buyerSeenAt: START - 7200 });
     expect(screen.queryByText(/Opened/)).toBeNull();
@@ -109,6 +109,19 @@ describe("VendorPass", () => {
     }
   });
 
+  it("still says the time on a locked pass after the time is over, since its reason line does not", () => {
+    show({ pinLocked: true, serverNow: START + 7200 });
+    expect(screen.getByText(/sneakers for Tunde Bello · .*2PM to 4PM/)).toBeTruthy();
+  });
+
+  it("does not repeat the numbers under the send buttons, which the pass already shows", () => {
+    show();
+    expect(screen.queryByText(/Opens WhatsApp with/)).toBeNull();
+    cleanup();
+    show({ buyerPhone: null, rider: null });
+    expect(screen.getByText("Choose the customer in WhatsApp.")).toBeTruthy();
+  });
+
   it("has a Call button for the customer and the rider, and copes with no customer number", () => {
     show();
     expect(screen.getByRole("link", { name: "Call Tunde" }).getAttribute("href")).toBe("tel:+2348051234567");
@@ -117,7 +130,7 @@ describe("VendorPass", () => {
     show({ buyerPhone: null, rider: null });
     expect(screen.queryByRole("link", { name: /^Call/ })).toBeNull();
     expect(screen.getByText("No rider added yet.")).toBeTruthy();
-    expect(screen.getByText("Not opened yet.")).toBeTruthy();
+    expect(screen.getByText("Tunde has not opened the link.")).toBeTruthy();
   });
 
   it("shows the directions the customer gave, a map link only with a pin, or says there are none", () => {
@@ -146,12 +159,12 @@ describe("VendorPass", () => {
   it("offers to send the links again only while the pass is open", () => {
     for (const status of ["AWAITING_BUYER", "CONFIRMED", "RESCHEDULE_REQUESTED"] as const) {
       show({ status });
-      expect(screen.getByRole("heading", { name: "Send again" }), status).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Send the links again" }), status).toBeTruthy();
       cleanup();
     }
     for (const status of ["DELIVERED", "CANCELLED"] as const) {
       show({ status, delivered: status === "DELIVERED" ? { at: START, via: "PIN", reason: null } : null });
-      expect(screen.queryByRole("heading", { name: "Send again" }), status).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Send the links again" }), status).toBeNull();
       expect(screen.queryByRole("heading", { name: "Where the rider stops" }), status).toBeNull();
       cleanup();
     }
@@ -273,7 +286,7 @@ describe("VendorPass: answering a new time and changing the time", () => {
     const send = await screen.findByRole("link", { name: "Send to Tunde" });
     const status = screen.getByRole("status");
     expect(status.textContent).toContain("Tunde is confirmed for tomorrow");
-    expect(document.activeElement).toBe(status);
+    await vi.waitFor(() => expect(document.activeElement).toBe(status)); // focus moves in an effect, just after the element appears
     // The request is gone, the answers are gone, the next step is above the customer's contact.
     expect(screen.queryByRole("button", { name: "Approve this time" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Time they asked for" })).toBeNull();

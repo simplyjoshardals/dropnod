@@ -85,10 +85,10 @@ const before = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosi
 describe("the closing blocks", () => {
   it.each(["AWAITING_BUYER", "CONFIRMED", "RESCHEDULE_REQUESTED"] as const)("an open %s pass can be closed, cancelled or deleted", (status) => {
     setup(card({ status, reschedule: status === "RESCHEDULE_REQUESTED" ? { windowStart: START + 86400, note: null } : null }));
-    expect(heading("Close this pass")).toBeTruthy();
+    expect(heading("Finish without the PIN")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mark as delivered" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel delivery" })).toBeTruthy();
-    expect(heading("Remove this pass")).toBeTruthy();
+    expect(heading("Delete this pass")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Delete pass" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -99,25 +99,25 @@ describe("the closing blocks", () => {
     ["cancelled", cancelled()],
   ])("a pass %s can only be deleted", (_name, finished) => {
     setup(finished);
-    expect(screen.queryByRole("heading", { name: "Close this pass" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Finish without the PIN" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Mark as delivered" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel delivery" })).toBeNull();
     expect(screen.getByRole("button", { name: "Delete pass" })).toBeTruthy();
   });
 
-  it("comes last on a normal pass, after Send again, with Delete after it", () => {
+  it("comes last on a normal pass, after Send the links again, with Delete after it", () => {
     setup(card());
-    expect(before(heading("Send again"), heading("Close this pass"))).toBe(true);
-    expect(before(heading("Close this pass"), heading("Remove this pass"))).toBe(true);
+    expect(before(heading("Send the links again"), heading("Finish without the PIN"))).toBe(true);
+    expect(before(heading("Finish without the PIN"), heading("Delete this pass"))).toBe(true);
   });
 
   it("comes first, under the barrier, when the PIN is locked, and says only the vendor can close it", () => {
     setup(card({ pinLocked: true }));
-    expect(before(heading("Close this pass"), heading("Where the rider stops"))).toBe(true);
-    expect(before(heading("Close this pass"), heading("Send again"))).toBe(true);
-    expect(screen.getByText("Close it here when you know it arrived, or cancel it.")).toBeTruthy();
+    expect(before(heading("Finish without the PIN"), heading("Where the rider stops"))).toBe(true);
+    expect(before(heading("Finish without the PIN"), heading("Send the links again"))).toBe(true);
+    expect(screen.getByText("Mark it as delivered when you know it arrived, or cancel it.")).toBeTruthy();
     // Once only, wherever it is.
-    expect(screen.getAllByRole("heading", { name: "Close this pass" })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { name: "Finish without the PIN" })).toHaveLength(1);
   });
 
   it("sends nothing until a dialog's own button is pressed", () => {

@@ -1,19 +1,20 @@
 "use client";
 
-import { ArrowDownIcon, ClockClockwiseIcon, HouseLineIcon } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDownIcon, ClockClockwiseIcon, HouseLineIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
 import { useEffect, useRef, useState } from "react";
 import { Barrier } from "@/components/Barrier";
 import { Button } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ContactBlock } from "@/components/ContactBlock";
 import { DIRECTIONS_ID, DirectionsBlock, hasDirections } from "@/components/DirectionsBlock";
+import { LinkButton } from "@/components/LinkButton";
 import { Notice } from "@/components/Notice";
 import { PassBlock } from "@/components/PassBlock";
 import { RescheduleBlock } from "@/components/RescheduleBlock";
 import { CONFIRM_MESSAGES, type ConfirmOutcome } from "@/lib/client/confirm";
 import type { Directions, SaveOutcome } from "@/lib/client/details";
 import type { RescheduleDetails, RescheduleOutcome } from "@/lib/client/reschedule";
-import { firstName, vendorLateMessage, vendorReplyMessage } from "@/lib/client/share";
+import { firstName, vendorLateMessage, vendorReplyMessage, whatsappUrl } from "@/lib/client/share";
 import type { CustomerCard } from "@/shared/card";
 import { restingBarrier } from "@/shared/barrier";
 import { formatDate, formatDay, formatWindow } from "@/shared/lagos";
@@ -91,7 +92,7 @@ export function CustomerPass({
     ? "That time has passed"
     : {
         AWAITING_BUYER: `Can you receive your ${card.item}?`,
-        CONFIRMED: "You are confirmed",
+        CONFIRMED: "Delivery confirmed",
         RESCHEDULE_REQUESTED: "New time requested",
         DELIVERED: "Delivered",
         CANCELLED: "Cancelled",
@@ -99,12 +100,12 @@ export function CustomerPass({
   // The day and time sit large in the header while they matter: when asked, and once confirmed.
   const showWhen = !passed && (asking || confirmed);
   const sub = overdue
-    ? `Your ${card.item} was set for ${day}, ${timeSlot}.`
+    ? `Your parcel was set for ${day}, ${timeSlot}.`
     : {
         AWAITING_BUYER: `${today ? `${formatDate(card.windowStart)} · ` : ""}From ${card.vendorName}`,
         CONFIRMED: `Your ${card.item}${today ? ` · ${formatDate(card.windowStart)}` : ""}`,
         RESCHEDULE_REQUESTED: `Waiting for ${card.vendorName} to answer.`,
-        DELIVERED: `Your ${card.item} has arrived.`,
+        DELIVERED: "Your parcel has arrived.",
         CANCELLED: `${card.vendorName} cancelled this delivery.`,
       }[card.status];
 
@@ -120,9 +121,8 @@ export function CustomerPass({
     <ContactBlock
       name={card.vendorName}
       phone={card.vendorPhone}
-      message={
-        overdue ? vendorLateMessage(card, card.serverNow) : confirmed ? vendorReplyMessage(card, card.serverNow) : undefined
-      }
+      // The "I said yes" message has its own button under the PIN.
+      message={overdue ? vendorLateMessage(card, card.serverNow) : undefined}
     />
   );
   const rider = card.rider && !finished && (
@@ -144,8 +144,9 @@ export function CustomerPass({
           </p>
         )}
         <p className={`${showWhen ? "mt-2 text-ink-soft" : "mt-3 text-lead"} break-words`}>{sub}</p>
+        {/* Smaller than a full button, so the PIN below stays close to the top of a small screen. */}
         {confirmed && !passed && !hasDirections(card) && (
-          <button type="button" onClick={goToDirections} className="flex min-h-11 items-center gap-2 text-left font-bold underline underline-offset-4">
+          <button type="button" onClick={goToDirections} className="mt-2 flex min-h-11 items-center gap-2 rounded-control border-2 border-ink px-[12px] py-0.5 text-left font-bold leading-tight">
             <ArrowDownIcon aria-hidden="true" weight="bold" size={22} className="shrink-0" />
             Next: tell the rider where to stop
           </button>
@@ -172,6 +173,7 @@ export function CustomerPass({
       {asking && !showForm && (
         <PassBlock>
           {message && <Notice>{message}</Notice>}
+          <p className="text-pretty">Tap Yes to get your delivery PIN.</p>
           <Button icon={<HouseLineIcon aria-hidden="true" weight="bold" size={26} />} onClick={tapYes} disabled={sending} aria-busy={sending}>
             {sending ? "Confirming…" : "Yes, I can receive it"}
           </Button>
@@ -186,6 +188,17 @@ export function CustomerPass({
         <PassBlock title="Your delivery PIN">
           <CodeBlock id="pin" label="Delivery PIN" value={card.deliveryPin} copy={false} />
           <p>Give this to the rider only when you receive your parcel.</p>
+          <p className="text-ink-soft">Open this link again to see your PIN.</p>
+          {/* The seller is not told by DropNod, so the customer can. Not once the time is over: the seller's block asks then. */}
+          {!passed && (
+            <LinkButton
+              variant="secondary"
+              href={whatsappUrl(card.vendorPhone, vendorReplyMessage(card, card.serverNow))}
+              icon={<WhatsappLogoIcon aria-hidden="true" weight="bold" size={26} className="shrink-0" />}
+            >
+              Tell {card.vendorName} you said yes
+            </LinkButton>
+          )}
           {/* Under the PIN, not over it: a late rider still needs the PIN first. */}
           {passed && <Notice>If your rider is still coming, keep your PIN ready. If not, ask {card.vendorName} for a new time.</Notice>}
         </PassBlock>

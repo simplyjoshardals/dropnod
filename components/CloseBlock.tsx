@@ -51,11 +51,11 @@ export function CloseBlock({ card, closes, onClosed, onChanged, onReload }: { ca
   };
 
   return (
-    <PassBlock title="Close this pass">
+    <PassBlock title="Finish without the PIN">
       <p className="text-pretty text-ink-soft">
         {locked
-          ? "Close it here when you know it arrived, or cancel it."
-          : "Use these when the delivery will not finish the usual way, with the customer’s PIN."}
+          ? "Mark it as delivered when you know it arrived, or cancel it."
+          : "Use these if the rider can’t enter the customer’s PIN."}
       </p>
       <Button
         type="button"
@@ -214,7 +214,7 @@ export function DeleteBlock({
 }: { card: VendorCard; closes: VendorCloses; open: boolean; onDeleted: () => void; onChanged: (next: VendorCard) => void; onReload: () => void }) {
   const [asking, setAsking] = useState(false);
   return (
-    <PassBlock title="Remove this pass">
+    <PassBlock title="Delete this pass">
       <p className="text-pretty text-ink-soft">
         {open
           ? "Removes this pass and its three links for good. To let the customer and rider see that it is off, cancel it first."

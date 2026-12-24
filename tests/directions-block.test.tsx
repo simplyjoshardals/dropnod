@@ -79,7 +79,7 @@ describe("DirectionsBlock", () => {
     setup({}, { kind: "empty" });
     press("Save directions");
     await screen.findByText(EMPTY_MESSAGE);
-    expect(document.activeElement).toBe(landmark());
+    await vi.waitFor(() => expect(document.activeElement).toBe(landmark())); // focus moves in an effect, just after the element appears
     cleanup();
     setup({}, { kind: "invalid", fields: { gateCode: "Use 40 characters or fewer." } });
     press("Save directions");

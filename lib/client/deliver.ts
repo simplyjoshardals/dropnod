@@ -17,10 +17,10 @@ export type DeliverOutcome =
   | { kind: "not-recorded"; message: string };
 
 export const DELIVER_MESSAGES = {
-  offline: "Network is poor. Not yet recorded. Stay here until it is. Try again.",
-  timeout: "This is taking too long. Not yet recorded. Stay here until it is. Try again.",
-  rateLimited: "Too many tries. Not yet recorded. Wait a minute, then try again.",
-  serverDown: "Something went wrong on our side. Not yet recorded. Stay here until it is. Try again.",
+  offline: "Network is poor. Not saved yet. Don’t leave until it is. Try again.",
+  timeout: "This is taking too long. Not saved yet. Don’t leave until it is. Try again.",
+  rateLimited: "Too many tries. Not saved yet. Wait a minute, then try again.",
+  serverDown: "Something went wrong on our side. Not saved yet. Don’t leave until it is. Try again.",
 } as const;
 
 export function deliverOutcome(result: ApiResult<RiderCard>): DeliverOutcome {

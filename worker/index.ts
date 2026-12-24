@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { purgeExpiredCards } from "./db/cards";
 import { apiError } from "./lib/errors";
 import { card } from "./routes/card";
 import { cards } from "./routes/cards";
@@ -29,4 +30,11 @@ app.onError((error, c) => {
   return c.json({ error: { code: "UNAVAILABLE" } }, 503);
 });
 
-export default app;
+// The Cron Trigger (wrangler.jsonc) calls this every hour. A failure throws, so Cloudflare records the run as failed
+// and the next hour tries again. Only a count is logged.
+async function scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+  const removed = await purgeExpiredCards(env.DB, Math.floor(Date.now() / 1000));
+  if (removed > 0) console.log(`purged ${removed} expired passes`);
+}
+
+export default Object.assign(app, { scheduled });

@@ -352,6 +352,6 @@ describe("PUT /api/card/rider: what the answer reveals", () => {
     const card = JSON.parse(text) as VendorCard;
     const rider = await (await get(tokenOf(card.links.rider))).text();
     expect(rider).not.toContain(PIN);
-    expect(rider).not.toContain("vendorPhone");
+    expect(rider).toContain(`"vendorPhone":"2348031234567"`); // the seller's number, so the rider can call (DECISIONS 051)
   });
 });

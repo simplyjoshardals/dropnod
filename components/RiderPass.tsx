@@ -22,28 +22,30 @@ const whenText = (card: RiderCard, startOfLine = true) => {
   return `${startOfLine ? `${day.charAt(0).toUpperCase()}${day.slice(1)}` : day}, ${formatWindow(card.windowStart)}`;
 };
 
-/** The one thing the rider needs first: go, call, or do not leave. */
+/** The one thing the rider needs first: go, call, or do not go. */
 export function riderVerdict(card: RiderCard): Verdict {
   const buyer = firstName(card.buyerName);
   const when = whenText(card, false);
-  // The customer's number is optional, and this card does not carry the vendor's.
-  const ask = card.buyerPhone ? "Call first." : `Ask ${card.vendorName} before you leave.`;
+  // The customer's number is optional. The seller's is always there.
+  const ask = `Call ${card.buyerPhone ? buyer : card.vendorName} before you leave.`;
+  // Once the time is over the heading already says "Call first", and the Call buttons say whom.
+  const late = `The time was ${when}.`;
   const passed = card.serverNow >= card.windowEnd;
 
   switch (card.status) {
     case "CANCELLED":
-      return { word: "Do not leave", tone: "stop", line: `${card.vendorName} cancelled this delivery.` };
+      return { word: "Do not go", tone: "stop", line: `${card.vendorName} cancelled this delivery.` };
     case "DELIVERED":
       return { word: "Delivered", tone: "go", line: "Delivery recorded." };
     case "RESCHEDULE_REQUESTED":
-      return { word: "Do not leave", tone: "stop", line: `${buyer} asked for a new time. Wait for ${card.vendorName}.` };
+      return { word: "Do not go", tone: "stop", line: `${buyer} asked for a new time. Wait for ${card.vendorName}.` };
     case "AWAITING_BUYER":
       return passed
-        ? { word: "Call first", tone: "wait", line: `The time was ${when}. ${ask}` }
+        ? { word: "Call first", tone: "wait", line: late }
         : { word: "No reply yet", tone: "wait", line: ask };
     case "CONFIRMED":
       return passed
-        ? { word: "Call first", tone: "wait", line: `The time was ${when}. ${ask}` }
+        ? { word: "Call first", tone: "wait", line: late }
         : { word: "Go", tone: "go", line: `${buyer} is expecting you.` };
   }
 }
@@ -80,6 +82,13 @@ export function RiderPass({
   }, [card.status]);
 
   const contact = card.buyerPhone ? <ContactBlock name={buyer} role="your customer" phone={card.buyerPhone} /> : null;
+  const seller = <ContactBlock name={card.vendorName} role="the seller" phone={card.vendorPhone} />;
+  const people = (
+    <>
+      {contact}
+      {seller}
+    </>
+  );
   // Only a confirmed pass can be closed with a PIN. Late is fine: riders run late.
   const pinEntry =
     card.status === "CONFIRMED" ? (
@@ -154,12 +163,15 @@ export function RiderPass({
 
           {nothing && (
             <PassBlock>
-              <p className="text-lead">No directions yet.{card.buyerPhone ? ` Call ${buyer} to ask.` : ""}</p>
+              {/* Only under GO: the other verdicts already say whom to call, or not to go. */}
+              <p className="text-lead">
+                No directions yet.{verdict.tone === "go" && ` Call ${card.buyerPhone ? buyer : card.vendorName} to ask.`}
+              </p>
             </PassBlock>
           )}
 
-          {callFirst ? contact : pinEntry}
-          {callFirst ? pinEntry : contact}
+          {callFirst ? people : pinEntry}
+          {callFirst ? pinEntry : people}
         </>
       )}
     </article>

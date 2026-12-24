@@ -3,13 +3,19 @@ import type { CustomerCard, RiderCard, VendorCard } from "../../shared/card";
 import { MAX_PIN_TRIES } from "../../shared/status";
 import type { CardRow } from "./types";
 
+/**
+ * The short pass number people read out: the first four letters or digits of the card id. The id is URL-safe
+ * base64, so it can hold "-" and "_", which must not show.
+ */
+const passNo = (id: string) => id.replace(/[^A-Za-z0-9]/g, "").slice(0, 4);
+
 export function toVendorCard(
   row: CardRow,
   extra: { now: number; contactOptIn: boolean; links: VendorCard["links"] },
 ): VendorCard {
   return {
     role: "v",
-    passNo: row.id.slice(0, 4),
+    passNo: passNo(row.id),
     version: row.version,
     status: row.status,
     serverNow: extra.now,
@@ -49,7 +55,7 @@ export function toVendorCard(
 export function toCustomerCard(row: CardRow, extra: { now: number }): CustomerCard {
   return {
     role: "c",
-    passNo: row.id.slice(0, 4),
+    passNo: passNo(row.id),
     version: row.version,
     status: row.status,
     serverNow: extra.now,
@@ -74,17 +80,18 @@ export function toCustomerCard(row: CardRow, extra: { now: number }): CustomerCa
 }
 
 /**
- * The rider's view. Never the PIN (only the customer has it), never the vendor's phone, never a link,
- * never the other reschedule details or the PIN attempt count itself.
+ * The rider's view. Never the PIN (only the customer has it), never a link, never the other reschedule
+ * details or the PIN attempt count itself. It has the vendor's phone, so the rider can always call someone.
  */
 export function toRiderCard(row: CardRow, extra: { now: number }): RiderCard {
   return {
     role: "r",
-    passNo: row.id.slice(0, 4),
+    passNo: passNo(row.id),
     version: row.version,
     status: row.status,
     serverNow: extra.now,
     vendorName: row.vendor_name,
+    vendorPhone: row.vendor_phone,
     buyerName: row.buyer_name,
     item: row.item,
     windowStart: row.window_start,

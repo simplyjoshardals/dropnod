@@ -17,6 +17,7 @@ import {
   confirmCard,
   declineReschedule,
   deleteCard,
+  deleteLead,
   getCardRow,
   hasLead,
   markDeliveredNoPin,
@@ -278,7 +279,7 @@ card.put("/window", async (c) => {
 });
 
 // POST /api/card/cancel: the vendor cancels the delivery. Vendor link only. Any open pass.
-// The customer sees Cancelled and the rider sees DO NOT LEAVE the next time their page asks. A stale `version` gets
+// The customer sees Cancelled and the rider sees DO NOT GO the next time their page asks. A stale `version` gets
 // CONFLICT with the fresh vendor card, whatever the status is now, before anything else is checked (as in T4.4).
 card.post("/cancel", async (c) => {
   const auth = await requireRole(c, ["v"]);
@@ -329,6 +330,16 @@ card.delete("/", async (c) => {
   if (outcome.result === "gone") return apiError(c, "GONE");
   if (outcome.result === "conflict" && outcome.card) return vendorConflict(c, outcome.card, now);
   return c.json({ deleted: true });
+});
+
+// DELETE /api/card/contact: the vendor takes their number off the opt-in list ("Stop contacting me"). Vendor link
+// only, in any status. It changes the list, not the pass: nothing is read from the body and `version` does not move.
+// Asking again is harmless, so a retry after a lost reply is a success.
+card.delete("/contact", async (c) => {
+  const auth = await requireRole(c, ["v"]);
+  if ("response" in auth) return auth.response;
+  await deleteLead(c.env.DB, auth.card.vendor_phone);
+  return c.json(await vendorCardOf(c, auth.card, nowSeconds()));
 });
 
 /** True when this exact PIN is the one that already closed the pass: a retry, not a new guess. */

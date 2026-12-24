@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr";
-import { Button } from "@/components/Button";
+import { CheckCircleIcon, EyeIcon } from "@phosphor-icons/react/dist/ssr";
+import { Button, buttonClasses } from "@/components/Button";
 import { Notice } from "@/components/Notice";
 import { type ShareLinks, ShareButtons } from "@/components/ShareButtons";
 import { firstName } from "@/lib/client/share";
@@ -32,6 +32,12 @@ export function SharePanel({ created, onAnother }: { created: Created; onAnother
       )}
 
       <ShareButtons card={card} links={links} now={createdAt} />
+
+      {/* A full page load, so the pass screen reads its token from the address as it does from any link. */}
+      <a href={links.vendor} className={buttonClasses("secondary", "text-center")}>
+        <EyeIcon aria-hidden="true" weight="bold" size={26} />
+        See this delivery
+      </a>
 
       <Button variant="secondary" onClick={onAnother}>
         Create another pass

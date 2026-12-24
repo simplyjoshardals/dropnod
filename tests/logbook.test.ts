@@ -54,6 +54,20 @@ async function rows(load: () => ReturnType<typeof loadLogbook>) {
 const names = (list: { pass: SavedPass }[]) => list.map((row) => row.pass.buyerName);
 
 describe("loadLogbook", () => {
+  it("puts open passes whose time has passed below the ones still to come, and above finished ones", async () => {
+    const window = (start: number) => ({ windowStart: start, windowEnd: start + 2 * HOUR });
+    const { load } = setup({
+      done: card("done", { status: "DELIVERED", ...window(TODAY + 8 * HOUR) }),
+      twoDaysAgo: card("twoDaysAgo", { ...window(TODAY - 34 * HOUR) }),
+      thisMorning: card("thisMorning", { status: "AWAITING_BUYER", ...window(TODAY + 8 * HOUR) }),
+      tomorrow: card("tomorrow", { ...window(TODAY + 32 * HOUR) }),
+      today: card("today", { status: "AWAITING_BUYER", ...window(TODAY + 14 * HOUR) }),
+      locked: card("locked", { pinLocked: true, ...window(TODAY - 34 * HOUR) }),
+    });
+
+    expect(names((await rows(load)).rows)).toEqual(["locked", "today", "tomorrow", "twoDaysAgo", "thisMorning", "done"]);
+  });
+
   it("loads ten passes, new times first, then locked, open by time, finished", async () => {
     const at = (hours: number) => ({ windowStart: TODAY + hours * HOUR });
     const { load } = setup({

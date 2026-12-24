@@ -143,7 +143,7 @@ Pages refetch when they regain focus and have a refresh button. No realtime conn
 ```
 app/                  # pages: /, /new, /v, /c, /r, /privacy
 app/fonts/            # self-hosted font files and licences
-components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass, PinEntry, VendorPass, RiderBlock, AnswerBlock, MoveTimeForm, CloseBlock (with DeleteBlock), Dialog, PassDeleted, RescheduleBlock, WhenPicker, VerdictHeader, StaleBar, ShareButtons, Logbook, Badge, PassPreview ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
+components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, ChoiceButtons, Fold, DateField, LinkButton, CopyButton, SharePanel, CodeBlock, CardMessage, CustomerPass, DirectionsBlock, ContactBlock, RiderPass, PinEntry, VendorPass, RiderBlock, AnswerBlock, MoveTimeForm, CloseBlock (with DeleteBlock), Dialog, PassDeleted, RescheduleBlock, WhenPicker, VerdictHeader, StaleBar, ShareButtons, Logbook, Badge, PassPreview, ContactOptOut ( server components import icons from @phosphor-icons/react/dist/ssr, using the Icon-suffixed names)
 app/new/              # /new: page.tsx (server) and NewPass.tsx (the form, client)
 app/r/                # /r/#: page.tsx (server) and RiderScreen.tsx (client)
 app/v/                # /v/#: page.tsx (server) and VendorScreen.tsx (client)
@@ -152,7 +152,7 @@ shared/               # used by page and Worker: schemas.ts (Zod request bodies)
 worker/
   env.d.ts            # types the TOKEN_SECRET secret (not in wrangler.jsonc)
   index.ts            # entry: fetch + scheduled
-  wrangler.jsonc      # API Worker: D1 (later cron, rate limit)
+  wrangler.jsonc      # API Worker: D1 and the hourly cron (later rate limit)
   routes/             # one file per role
   routes/cards.ts     # POST /api/cards (no token)
   routes/card.ts      # GET /api/card, POST /api/card/seen, POST /api/card/confirm, POST /api/card/deliver, POST /api/card/reschedule, PUT /api/card/rider, POST /api/card/reschedule/approve, POST /api/card/reschedule/decline, PUT /api/card/window, POST /api/card/cancel, POST /api/card/delivered-no-pin, DELETE /api/card (token routes; more actions join it in later tasks)

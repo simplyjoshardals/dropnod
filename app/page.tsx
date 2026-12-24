@@ -4,22 +4,21 @@ import { buttonClasses } from "@/components/Button";
 import { PassPreview } from "@/components/PassPreview";
 
 const STEPS = [
-  ["You", "Fill in one short form. Send the links on WhatsApp."],
+  ["You", "Fill in one short form. Send your customer and rider their links on WhatsApp."],
   [
     "Customer",
     // Kept together, so a line never ends on "4-".
     <>
-      Taps Yes, says where to stop, gets a{" "}
-      <span className="whitespace-nowrap">4-digit PIN</span>.
+      Taps Yes, says where the rider should stop, gets a <span className="whitespace-nowrap">4-digit PIN</span>.
     </>,
   ],
-  ["Rider", "Sees where to go. Enters that PIN at handover."],
+  ["Rider", "Sees where to go. Enters the customer’s PIN when handing over the parcel."],
 ] as const;
 
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-12 md:max-w-[920px]">
-      <header className="flex flex-wrap items-center justify-between gap-x-3">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-3 md:mb-0">
         <p className="flex min-h-14 items-center gap-2 font-bold">
           <SecurityCameraIcon aria-hidden="true" weight="bold" size={26} />
           DropNod
@@ -33,14 +32,14 @@ export default function Home() {
       </header>
 
       {/* One column on a phone, in reading order. From 768px the words sit beside the pass, and the three steps run below both. */}
-      <div className="grid grid-cols-1 gap-y-5 md:grid-cols-2 md:items-start md:gap-x-12 md:pt-6">
+      <div className="grid grid-cols-1 gap-y-8 md:gap-y-5 md:grid-cols-2 md:items-start md:gap-x-12 md:pt-6">
         <div>
-          <h1 className="text-balance font-display text-pin uppercase leading-[0.95] lg:text-question [@media(max-height:699px)]:text-window">
-            Make sure they’re in before your rider leaves
+          <h1 className="text-balance font-display text-pin uppercase leading-[1.05] md:leading-[0.95] [@media(max-height:699px)]:text-window">
+            Make sure your customer is in before your rider leaves
           </h1>
-          <p className="mt-3 text-pretty md:text-lead">
+          <p className="mt-4 text-pretty leading-relaxed md:mt-3 md:text-lead md:leading-normal">
             For people who sell online and send orders by rider. DropNod isn’t a
-            courier: you use your own.
+            courier: you use your own rider.
           </p>
         </div>
 
@@ -55,10 +54,10 @@ export default function Home() {
           </p>
         </div>
 
-        <section aria-labelledby="how" className="pt-3 md:col-span-2">
+        <section aria-labelledby="how" className="pt-4 md:col-span-2 md:pt-3">
           <h2
             id="how"
-            className="mb-2 font-display text-lead uppercase tracking-wider"
+            className="mb-4 font-display text-lead uppercase tracking-wider md:mb-2"
           >
             How it works
           </h2>
@@ -66,15 +65,24 @@ export default function Home() {
             {STEPS.map(([who, what]) => (
               <li
                 key={who}
-                className="text-pretty border-t-2 border-dashed border-ink py-3"
+                className="text-pretty border-t-2 border-dashed border-ink py-5 md:py-3"
               >
-                <strong className="block">{who}</strong>
+                <strong className="mb-1 block md:mb-0">{who}</strong>
                 {what}
               </li>
             ))}
           </ol>
         </section>
       </div>
+
+      <footer className="border-t-2 border-dashed border-ink pt-3">
+        <Link
+          href="/privacy"
+          className="inline-flex min-h-14 items-center font-bold underline underline-offset-4"
+        >
+          Privacy
+        </Link>
+      </footer>
     </main>
   );
 }

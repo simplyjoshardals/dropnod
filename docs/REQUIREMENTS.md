@@ -59,7 +59,7 @@ This was a quick search, not a market study. Delivery tracking is not new. The c
 - "Delivered without PIN" with a reason, shown differently from a PIN-verified delivery.
 - Refresh status when the page regains focus, plus a refresh button.
 - Subtle "Create your own free card" prompt on buyer pages.
-- Optional, unticked consent box: "Contact me about vendor tools."
+- Optional, unticked consent box: "Contact me about vendor tools." (The wording on screen is settled in DECISIONS 049.)
 - Basic counts without personal data: cards created, buyer responses, deliveries, prompt clicks.
 
 ### COULD have (later)

@@ -55,11 +55,11 @@ export function vendorVerdict(card: VendorCard): Verdict {
     case "CONFIRMED":
       if (card.pinLocked) {
         const rider = card.rider ? firstName(card.rider.name) : "The rider";
-        return { word: "PIN locked", tone: "stop", line: `${rider} used all 5 tries. Only you can close this pass now.` };
+        return { word: "PIN locked", tone: "stop", line: `${rider} used all 5 tries. Only you can mark it delivered or cancel it.` };
       }
       return passed
         ? { word: "Time passed", tone: "wait", line: `The time was ${when}. It is not delivered yet.` }
-        : { word: "Expected", tone: "go", line: `${buyer} confirmed.` };
+        : { word: "Confirmed", tone: "go", line: `${buyer} confirmed.` };
   }
 }
 
@@ -128,9 +128,11 @@ export function VendorPass({
   const map = directionsUrl(card.lat, card.lng);
   const hasDirections = Boolean(card.landmark || card.gateCode || card.instruction || map);
   // Whether the link was opened only matters while the delivery can still happen.
-  const opened = !open ? undefined : card.buyerSeenAt ? `Opened ${moment(card.buyerSeenAt, card.serverNow)}.` : "Not opened yet.";
-  // The time is in the header once: in the reason line when it is over, otherwise here. A new time has its own block.
-  const showTime = open && card.status !== "RESCHEDULE_REQUESTED" && card.serverNow < card.windowEnd;
+  const opened = !open ? undefined : card.buyerSeenAt ? `Opened ${moment(card.buyerSeenAt, card.serverNow)}.` : `${buyer} has not opened the link.`;
+  // The time is in the header once: in the reason line when it says the time is over, otherwise here (a locked PIN's
+  // line does not). A new time has its own block.
+  const passed = card.serverNow >= card.windowEnd;
+  const showTime = open && card.status !== "RESCHEDULE_REQUESTED" && (!passed || (card.status === "CONFIRMED" && card.pinLocked));
 
   // “Change time” goes in the customer's block, after Call, while no request is waiting (then “Set another time” does it).
   const canChangeTime = open && card.status !== "RESCHEDULE_REQUESTED";
@@ -203,7 +205,7 @@ export function VendorPass({
       )}
 
       {open && (
-        <PassBlock title="Send again">
+        <PassBlock title="Send the links again">
           <ShareButtons card={card} links={links} now={card.serverNow} showOwn={false} />
         </PassBlock>
       )}

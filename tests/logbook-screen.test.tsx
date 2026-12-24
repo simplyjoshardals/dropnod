@@ -53,14 +53,14 @@ describe("the logbook screen", () => {
     answers = { Ada: card("Ada"), Bola: card("Bola", { status: "RESCHEDULE_REQUESTED" }) };
     render(<VendorScreen />);
     await screen.findByRole("list");
-    expect(rows()).toEqual([expect.stringContaining("Wants a new time"), expect.stringContaining("Expected")]);
+    expect(rows()).toEqual([expect.stringContaining("Wants a new time"), expect.stringContaining("Confirmed")]);
     expect(screen.getByRole("link", { name: /Bola/ }).getAttribute("href")).toBe(`/v/#${token("Bola")}`);
     expect(screen.queryByRole("link", { name: "All deliveries" })).toBeNull();
   });
 
   it("offers to create a pass when there is nothing", async () => {
     render(<VendorScreen />);
-    expect(await screen.findByText("Nothing going out today. Create a pass.")).toBeTruthy();
+    expect(await screen.findByText("Nothing going out today.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Create a pass" }).getAttribute("href")).toMatch(/^\/new\/?$/);
   });
 
@@ -78,7 +78,7 @@ describe("the logbook screen", () => {
     answers = { Ada: card("Ada"), Bola: "offline" };
     render(<VendorScreen />);
     expect((await screen.findByRole("alert")).textContent).toContain("Network is poor.");
-    expect(screen.getByRole("link", { name: /Bola/ }).textContent).toContain("Not checked");
+    expect(screen.getByRole("link", { name: /Bola/ }).textContent).toContain("Couldn’t check");
 
     answers.Bola = card("Bola", { status: "CANCELLED" });
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
@@ -95,7 +95,7 @@ describe("the logbook screen", () => {
     answers.Ada = "offline";
     fireEvent(window, new Event("online"));
     expect((await screen.findByRole("alert")).textContent).toContain("may be out of date");
-    expect(rows()).toEqual([expect.stringContaining("Expected")]);
+    expect(rows()).toEqual([expect.stringContaining("Confirmed")]);
   });
 
   it("says when it takes dead passes off the list", async () => {
@@ -120,7 +120,7 @@ describe("the logbook screen", () => {
     window.location.hash = `#${token("Ada")}`; // jsdom does not follow a link to another path
     fireEvent.click(await screen.findByRole("link", { name: "All deliveries" }));
 
-    expect((await screen.findByRole("list")).textContent).toContain("Expected");
+    expect((await screen.findByRole("list")).textContent).toContain("Confirmed");
     expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
   });
 

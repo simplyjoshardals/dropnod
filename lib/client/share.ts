@@ -29,6 +29,12 @@ function when(card: ShareCard, now: number): string {
   return `${formatDay(card.windowStart, now)}, ${formatWindow(card.windowStart)}`;
 }
 
+/** The same inside a sentence: "today, …" and "tomorrow, …" as they are, a date as "on Tue 22 Dec, …". */
+function onWhen(card: ShareCard, now: number): string {
+  const day = formatDay(card.windowStart, now);
+  return `${day === "today" || day === "tomorrow" ? "" : "on "}${when(card, now)}`;
+}
+
 /** Paragraphs with a blank line between them, so the message reads well in WhatsApp. The link sits alone on its last line. */
 function lines(...paragraphs: string[]): string {
   return paragraphs.join("\n\n");
@@ -37,7 +43,7 @@ function lines(...paragraphs: string[]): string {
 export function customerMessage(card: ShareCard, link: string, now: number): string {
   return lines(
     `${greeting(now)} ${firstName(card.buyerName)}.`,
-    `${card.vendorName} is sending your ${card.item} ${when(card, now)}.`,
+    `${card.vendorName} is sending your ${card.item} ${onWhen(card, now)}.`,
     `Please confirm here:\n${link}`,
   );
 }
@@ -55,7 +61,7 @@ export function riderMessage(card: ShareCard, link: string, now: number): string
 export function vendorReplyMessage(card: ShareCard, now: number): string {
   return lines(
     `${greeting(now)}.`,
-    `This is ${firstName(card.buyerName)}. I have confirmed my ${card.item} for ${when(card, now)}${card.passNo ? ` (pass ${card.passNo.toUpperCase()})` : ""}.`,
+    `This is ${firstName(card.buyerName)}. I can receive my ${card.item} ${onWhen(card, now)}${card.passNo ? ` (pass ${card.passNo.toUpperCase()})` : ""}.`,
   );
 }
 
@@ -87,7 +93,7 @@ export function newTimeMessage(card: ShareCard, link: string, now: number, kind:
   const hello = `${greeting(now)} ${firstName(card.buyerName)}.`;
   switch (kind) {
     case "approved":
-      return lines(hello, `${card.vendorName} has said yes. Your ${card.item} will come ${when(card, now)}.`, `See it here:\n${link}`);
+      return lines(hello, `${card.vendorName} has said yes. Your ${card.item} will come ${onWhen(card, now)}.`, `See it here:\n${link}`);
     case "kept":
       return lines(hello, `${card.vendorName} cannot move your ${card.item}. The time stays ${when(card, now)}.`, `Please confirm here:\n${link}`);
     case "moved":

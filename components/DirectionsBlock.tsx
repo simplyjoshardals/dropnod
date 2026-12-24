@@ -35,7 +35,7 @@ const formValues = (card: CustomerCard) => ({
 
 /** What to say when no position came back. A refusal is not an error: the landmark box does the job. */
 function noLocationText(kind: LocationReading["kind"]): string {
-  if (kind === "denied" || kind === "unsupported") return "No problem. Type the landmark instead. To add your location, allow it in your browser, or open this page in Chrome or Safari.";
+  if (kind === "denied" || kind === "unsupported") return "Location is off. Type the landmark instead. To add your location, allow it in your browser, or open this page in Chrome or Safari.";
   return "We could not find you. Type the landmark instead, or try again.";
 }
 
@@ -288,7 +288,12 @@ export function DirectionsBlock({
               </p>
             </>
           )}
-          <p className="text-ink-soft">Only your vendor and rider can see these directions.</p>
+          <p className="text-ink-soft">
+            Your seller and rider will see these directions.{" "}
+            <a href="/privacy/" target="_blank" rel="noopener" className="inline-block py-2 font-bold underline underline-offset-4">
+              Privacy (opens in a new tab)
+            </a>
+          </p>
         </div>
 
         {message && <Notice>{message}</Notice>}
