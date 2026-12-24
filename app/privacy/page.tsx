@@ -1,12 +1,16 @@
 import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
+import { preview } from "@/lib/previews";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { KEEP_AFTER_WINDOW, MAX_LIFETIME } from "@/shared/windows";
 
+const DESCRIPTION = "What DropNod keeps, who can see it, and when it is deleted.";
+
 export const metadata: Metadata = {
   title: "Privacy | DropNod",
-  description: "What DropNod keeps, who can see it, and when it is deleted.",
+  description: DESCRIPTION,
+  ...preview("Privacy | DropNod", DESCRIPTION),
 };
 
 // From the rules the server follows, so this page cannot drift from them.
@@ -101,7 +105,7 @@ export default function Privacy() {
           <li>When you send a message with WhatsApp, WhatsApp receives what is in it.</li>
           <li>When a rider or seller taps “Open map”, Google Maps receives the location.</li>
         </ul>
-        <p>We count passes made, opened, answered and delivered each day. The counts hold no names or numbers.</p>
+        <p>We count passes made, opened, answered and delivered each day, and taps on “Make your own delivery pass”. The counts hold no names or numbers.</p>
         <p>DropNod has no adverts and no tracking tools, and does not sell your details.</p>
       </Part>
 

@@ -142,6 +142,7 @@ A locked PIN outranks a time that is over.
 | `Skeleton` | A blank pass with the barrier down; no shimmer |
 | `PassPreview` | The example pass on `/`: the box "Try it: your customer’s name", then a pass marked "Example" with "For {first name}", the item and time, and a `wait` strip "Waiting for {first name}’s yes". Empty box: "Tunde". A name is cut short only when its line has no room left, so nothing moves. Not the real pass: it has no number, PIN or contacts |
 | `Logbook` | "Your deliveries": rows ruled with solid 2px lines inside a pass border (dashed lines stay for tear-offs within one pass). Each row is one link, stacked: day (bold, soft), time window (display, 30px), customer's first name and item, `Badge`. The focus ring is inset. "Create a pass" sits under the rows, and in the empty state |
+| `GrowthPrompt` | Under the customer’s pass, outside its border: “You sell too?” and an underlined link (not a button) to `/new` in a new tab. Absent while the pass awaits an answer (053) |
 
 **Icons:** Phosphor, `bold` for actions, `fill` for status. Import from `@phosphor-icons/react/dist/ssr` everywhere, client components included (we use no `IconContext`).
 
@@ -370,13 +371,25 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 | Not recorded | "Network is poor. Not saved yet. Don’t leave until it is. Try again." (also "This is taking too long…" and "Something went wrong on our side…" with the same middle). Never says delivered, and never says it failed |
 | PIN locked | "PIN locked. Ask {vendor} to confirm the delivery." |
 | Delivered (rider) | Verdict "DELIVERED", line "Delivery recorded." |
-| Growth prompt | "You sell too? Make your own delivery pass, free." |
+| Growth prompt | "You sell too?" then the link "Make your own delivery pass, free (opens in a new tab)" |
 | WhatsApp to rider | "Good afternoon Musa.⏎⏎Delivery for Tunde from Ada's Closet, today, 2PM to 4PM.⏎⏎Open this when you are on your way:⏎{link}". Without a rider name: "Good afternoon.⏎⏎Delivery for Tunde…" |
 | WhatsApp to yourself | "My private DropNod link for Tunde's delivery (sneakers, today, 2PM to 4PM).⏎⏎Keep it safe:⏎{link}" |
 | Dates inside a message | "today, …" and "tomorrow, …" as they are; a later day takes "on": "is sending your sneakers on Tue 22 Dec, 12PM to 2PM." |
 | WhatsApp to customer | "Good afternoon Tunde.⏎⏎Ada's Closet is sending your sneakers today, 2PM to 4PM.⏎⏎Please confirm here:⏎{link}" |
 
-Every WhatsApp message is short paragraphs: ⏎ means a line break, ⏎⏎ a blank line. The link always sits alone on the last line, after a line ending in a colon. The greeting follows the time of day in Lagos, at the moment the pass is created: "Good morning" before noon, "Good afternoon" until 5PM, "Good evening" after. The day reads "today", "tomorrow", or "Fri 18 Dec". Names are first names only. Messages go out as `https://wa.me/{number}?text=…` (digits only, text URL-encoded), or `https://wa.me/?text=…` when no number was given. Link preview: striped barrier, "Your delivery pass", no personal details.
+Every WhatsApp message is short paragraphs: ⏎ means a line break, ⏎⏎ a blank line. The link always sits alone on the last line, after a line ending in a colon. The greeting follows the time of day in Lagos, at the moment the pass is created: "Good morning" before noon, "Good afternoon" until 5PM, "Good evening" after. The day reads "today", "tomorrow", or "Fri 18 Dec". Names are first names only. Messages go out as `https://wa.me/{number}?text=…` (digits only, text URL-encoded), or `https://wa.me/?text=…` when no number was given. Link previews: a striped barrier and fixed words, no personal details (below).
+
+**Previews and icons (T6.3, 054).** Two pictures (1200×630, under 300 KB), each with "DropNod" and a level striped barrier inside the middle square, so a square crop keeps them. `public/og.png`, for card links, adds "Delivery pass". `public/og-site.png`, for `/`, `/new` and `/privacy`, has the barrier and a large "DropNod" only: a sentence in the picture was unreadable clutter on a phone. All words are fixed; no title repeats its picture:
+
+| Link | Title | Line |
+|---|---|---|
+| Customer | Confirm your delivery | Say if you can receive it. |
+| Rider | Delivery for you to drop off | See where to go. |
+| Seller | Your private seller link | Keep it to yourself. |
+| `/` | Make sure your customer is in before your rider leaves | For people who sell online and send orders by rider. |
+| `/new`, `/privacy` | the page title | the page description |
+
+The picture and the icons keep the `Barrier` component’s proportions (post 36×96; arm 28 tall, 36 below the top of the post), so change them together. Icons: the barrier in `app/icon.svg`, `app/favicon.ico` and `app/apple-icon.png`.
 
 ## 8. Sleekness checklist
 

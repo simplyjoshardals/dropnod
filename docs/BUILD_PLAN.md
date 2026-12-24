@@ -192,12 +192,12 @@ What strangers see.
   - Build: `/privacy` (include the 7-day database history), unticked box, withdraw endpoint and button, hourly cleanup of expired cards (moved from T7.2)
   - Done when: Opt-in row survives card deletion; withdrawal removes it
   - Depends on: T1.4
-- [ ] **T6.3 Previews and growth prompt** (2h)
+- [x] **T6.3 Previews and growth prompt** (2h)
   - Build: Favicon, preview image, metadata, prompt and `growth` event
   - Done when: WhatsApp preview shows no personal details
   - Depends on: T2.2
 - [ ] **T6.4 SEO basics** (2h)
-  - Build: `SITE_URL`, titles, descriptions, canonical URLs, `sitemap.ts`, `robots.ts`, structured data, `noindex` on card pages
+  - Build: `SITE_URL` (exists since T6.3, in `lib/previews.ts`), titles, descriptions, canonical URLs, `sitemap.ts`, `robots.ts`, structured data, `noindex` on card pages
   - Done when: Sitemap lists only public pages; card pages are `noindex`
   - Depends on: T6.1, T6.2
 - [ ] **T6.5 Two guide pages** (3h)

@@ -3,6 +3,7 @@
 import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
 import { CardMessage } from "@/components/CardMessage";
 import { CustomerPass, PassSkeleton } from "@/components/CustomerPass";
+import { GrowthPrompt } from "@/components/GrowthPrompt";
 import { confirmCard } from "@/lib/client/confirm";
 import { saveDirections } from "@/lib/client/details";
 import { requestNewTime } from "@/lib/client/reschedule";
@@ -33,6 +34,7 @@ export function CustomerScreen() {
           onReload={retry}
         />
       )}
+      {state.kind === "ready" && <GrowthPrompt status={state.card.status} />}
       {state.kind !== "loading" && state.kind !== "ready" && <CardMessage kind={state.kind} onRetry={retry} />}
       <noscript>
         <p className="mt-4 font-bold">DropNod needs JavaScript to show your delivery. Please turn it on, or open this link in another browser.</p>

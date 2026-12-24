@@ -1,10 +1,7 @@
 import { lagosDate } from "../../shared/lagos";
 
-/**
- * The anonymous daily totals. `growth_click` is also allowed by the database, but nothing sends it
- * until the growth prompt exists (T6.3), so it is not in this list yet.
- */
-export type Metric = "card_created" | "buyer_opened" | "buyer_responded" | "delivered";
+/** The anonymous daily totals. The same names are in the `daily_counts` table's CHECK. */
+export type Metric = "card_created" | "buyer_opened" | "buyer_responded" | "delivered" | "growth_click";
 
 /** One total goes up by one on the Lagos calendar day of `now`. Holds no names, numbers or card ids. */
 export function countStatement(db: D1Database, metric: Metric, now: number): D1PreparedStatement {

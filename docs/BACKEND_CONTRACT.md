@@ -87,7 +87,9 @@ A successful answer is the customer's card. The rider's pass shows DO NOT GO fro
 | `buyer_opened` | The customer's first open (the `seen` call that sets `buyer_seen_at`). |
 | `buyer_responded` | A pass leaves `AWAITING_BUYER` through a yes or a new-time request. Asking for a new time after confirming is not a second response. |
 | `delivered` | The PIN delivery that really closes the pass (not a repeat of the same PIN, and never a delivery the vendor closed without the PIN). |
-| `growth_click` | Not written yet (T6.3). |
+| `growth_click` | Every `POST /api/events/growth`. It counts taps, not people. |
+
+**Growth prompt taps (`POST /api/events/growth`).** No token. The body and headers are never read, so no personal data arrives. It adds one to today's `growth_click` and answers **204** with no content, also when the count could not be saved. Any other method is `GONE`. It can be called by anyone and repeated, so the total is rough; rate limiting is T7.2 (DECISIONS 053).
 
 **Delivering (`POST /api/card/deliver`).** Rider token only (customer or vendor get `FORBIDDEN`; a replaced, wrong or missing rider link gets `GONE`). The body is `{ "pin": "0000" }`, exactly four digits, checked before anything else, so a badly typed PIN never spends a try (`INVALID_INPUT`). No `version` is sent. In order:
 

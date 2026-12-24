@@ -68,6 +68,8 @@
 | 050 | Large text, the landing headline, and a form that is sending | Accepted |
 | 051 | The rider can call the seller, and the pass number is letters and digits | Accepted |
 | 052 | Say what happens next, and never leave someone with nowhere to go | Accepted |
+| 053 | The growth prompt: when it shows, where it goes, what is counted | Accepted |
+| 054 | Link previews: fixed words, written for whoever receives them | Accepted |
 
 ---
 
@@ -102,7 +104,7 @@
 
 **Decision.** The product is called DropNod. It launches on the free `pages.dev` address. A custom domain waits until people find the product useful (ARCHITECTURE.md §8).
 
-**Open.** Availability of `dropnod.pages.dev`, a domain and an X handle were never confirmed.
+**Open.** `dropnod.pages.dev` is live (confirmed 2026-12-24). A domain and an X handle were never confirmed.
 
 ### 004. Everything runs on free tiers
 **Status:** Accepted. **Where:** ARCHITECTURE.md §4.
@@ -826,10 +828,33 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Reconsider if** customers find the message button confusing, or sellers still miss replies.
 
+### 053. The growth prompt: when it shows, where it goes, what is counted
+
+**Decision (T6.3, agreed before building).**
+- The prompt is on the customer's pass only, at the bottom, and only once the customer has answered or the delivery has ended. It never sits beside "Yes, I can receive it".
+- It opens `/new` in a new tab, so the customer's pass and PIN stay open.
+- A tap is counted by `POST /api/events/growth`: no token, no body, `204`. A failed count is silent on purpose, because the link must still open and there is nothing the customer could do. This is the one exception to "never fail silently".
+- The privacy page names these taps in its list of counts.
+
+**Limits.** Anyone can call the address, so the total is rough until rate limiting (T7.2). It counts taps, not people.
+
+### 054. Link previews: fixed words, written for whoever receives them
+
+**Decision (T6.3; wording revised after seeing it on WhatsApp).**
+- Every preview text is fixed and holds nothing about a delivery. The seller's WhatsApp message above a card link already names the seller and the item.
+- Each role's link says what it is for: the customer is asked to confirm, the rider is told it is a drop-off, the seller is told to keep it private (table in DESIGN).
+- Two pictures, each a barrier and two words or fewer: card links say "Delivery pass"; public pages say "DropNod", so a stranger does not think a parcel is coming. The home page headline is the title under its picture. (It was first drawn inside the picture, and looked cluttered on a phone.)
+- A title never repeats its picture (the "one fact once" rule, 049).
+- The pictures were drawn once from the app's fonts, colours and barrier proportions and saved as files, so the build needs no image tool.
+- The live address is written once, `SITE_URL` in `lib/previews.ts`, so preview pictures have a full address. T6.4 reuses it.
+
+**Was.** One picture, "Your delivery pass", the same text for all three roles. It said the title twice, asked for nothing, and read wrongly on the rider's link and the home page.
+
 ## Changes of mind
 
 | What | Was | Became | Why |
 |---|---|---|---|
+| Link previews | one picture and one text, “Your delivery pass” | two pictures, a text for each role | Said twice and asked for nothing (054) |
 | Commands | `npm`/`npx` | `yarn` only | Joshua's choice |
 | Google Fonts | `next/font/google` | `next/font/local` (self-hosted) | Build needs no network; no request to Google |
 | Icons | plain names (`House`) | `HouseIcon` etc. | Plain names are deprecated |
@@ -855,7 +880,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 ## Open items
 
-- Confirm `dropnod.pages.dev`, a domain and an X handle.
+- Confirm a domain and an X handle (`dropnod.pages.dev` is live).
 - Node 26 compatibility, and the ESLint 10 peer warning.
 - The free plan's rate-limiting binding (T7.2).
 - Whether the privacy notice must name a person or business, and a lawyer's read of it (048).

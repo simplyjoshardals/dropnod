@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { HOME_PREVIEW_LINE, HOME_PREVIEW_TITLE, preview, SITE_DESCRIPTION, SITE_URL } from "@/lib/previews";
 import "./globals.css";
 
 // Self-hosted: no request to Google, and the build works offline.
@@ -21,7 +22,10 @@ const atkinson = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "DropNod",
+  description: SITE_DESCRIPTION,
+  ...preview(HOME_PREVIEW_TITLE, HOME_PREVIEW_LINE),
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

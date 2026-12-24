@@ -15,6 +15,7 @@ describe("/privacy", () => {
     const text = html.textContent ?? "";
     for (const line of [
       "stops working 3 days after",
+      "taps on “Make your own delivery pass”",
       "never lasts more than 21 days",
       "recovered for up to 7 more days",
       "Stop contacting me",

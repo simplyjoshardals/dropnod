@@ -75,7 +75,7 @@ All three come from things people in Lagos already recognise. Copy is standard E
 | "Invalid link" | "This pass is no longer valid. Ask your vendor for a new one." |
 | "Powered by" footer | "You sell too? Make your own delivery pass, free." |
 | Default WhatsApp message | "Good afternoon Tunde, your sneakers go out today, 2PM to 4PM. Please confirm here:" |
-| Default link preview and favicon | A striped barrier with "Your delivery pass", no personal details |
+| Default link preview and favicon | A striped barrier, no personal details; wording as in DESIGN (DECISIONS 054) |
 | "Today's Deliveries" list | A gate logbook: time, name, barrier state |
 
 **Rules:** no gradients, glass effects, stock illustrations, emoji icons or untouched component-library styling. No Pidgin spellings.
