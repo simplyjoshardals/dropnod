@@ -4,6 +4,7 @@ import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
 import { CardMessage } from "@/components/CardMessage";
 import { CustomerPass, PassSkeleton } from "@/components/CustomerPass";
 import { GrowthPrompt } from "@/components/GrowthPrompt";
+import { StaleBar } from "@/components/StaleBar";
 import { confirmCard } from "@/lib/client/confirm";
 import { saveDirections } from "@/lib/client/details";
 import { requestNewTime } from "@/lib/client/reschedule";
@@ -11,7 +12,7 @@ import { useCard } from "@/lib/client/useCard";
 import type { CustomerCard } from "@/shared/card";
 
 export function CustomerScreen() {
-  const { state, retry, replace, token } = useCard<CustomerCard>("c", { markSeen: true, refreshOnReturn: true });
+  const { state, retry, replace, stale, checking, checkAgain, token } = useCard<CustomerCard>("c", { markSeen: true, refreshOnReturn: true });
 
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-10 pt-6">
@@ -21,18 +22,21 @@ export function CustomerScreen() {
       </p>
       {state.kind === "loading" && <PassSkeleton slow={state.slow} />}
       {state.kind === "ready" && (
-        <CustomerPass
-          card={state.card}
-          confirm={(version) => (token ? confirmCard(token, version) : Promise.resolve({ kind: "reload" as const }))}
-          saveDetails={(version, directions) =>
-            token ? saveDirections(token, version, directions) : Promise.resolve({ kind: "reload" as const })
-          }
-          requestTime={(version, details) =>
-            token ? requestNewTime(token, version, details) : Promise.resolve({ kind: "reload" as const })
-          }
-          onCard={replace}
-          onReload={retry}
-        />
+        <>
+          {stale && <StaleBar checking={checking} onCheck={checkAgain} />}
+          <CustomerPass
+            card={state.card}
+            confirm={(version) => (token ? confirmCard(token, version) : Promise.resolve({ kind: "reload" as const }))}
+            saveDetails={(version, directions) =>
+              token ? saveDirections(token, version, directions) : Promise.resolve({ kind: "reload" as const })
+            }
+            requestTime={(version, details) =>
+              token ? requestNewTime(token, version, details) : Promise.resolve({ kind: "reload" as const })
+            }
+            onCard={replace}
+            onReload={retry}
+          />
+        </>
       )}
       {state.kind === "ready" && <GrowthPrompt status={state.card.status} />}
       {state.kind !== "loading" && state.kind !== "ready" && <CardMessage kind={state.kind} onRetry={retry} />}

@@ -1,7 +1,7 @@
 "use client";
 
 import { NavigationArrowIcon } from "@phosphor-icons/react/dist/ssr";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { Barrier } from "@/components/Barrier";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ContactBlock } from "@/components/ContactBlock";
@@ -83,16 +83,18 @@ export function RiderPass({
 
   const contact = card.buyerPhone ? <ContactBlock name={buyer} role="your customer" phone={card.buyerPhone} /> : null;
   const seller = <ContactBlock name={card.vendorName} role="the seller" phone={card.vendorPhone} />;
+  // Keyed, like the PIN box: they swap places if the time ends while the page is open, and typed digits must survive.
   const people = (
-    <>
+    <Fragment key="people">
       {contact}
       {seller}
-    </>
+    </Fragment>
   );
   // Only a confirmed pass can be closed with a PIN. Late is fine: riders run late.
   const pinEntry =
     card.status === "CONFIRMED" ? (
       <PinEntry
+        key="pin"
         triesLeft={card.pinTriesLeft}
         vendorName={card.vendorName}
         buyerName={buyer}

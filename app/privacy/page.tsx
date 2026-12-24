@@ -10,6 +10,7 @@ const DESCRIPTION = "What DropNod keeps, who can see it, and when it is deleted.
 export const metadata: Metadata = {
   title: "Privacy | DropNod",
   description: DESCRIPTION,
+  alternates: { canonical: "/privacy/" },
   ...preview("Privacy | DropNod", DESCRIPTION),
 };
 

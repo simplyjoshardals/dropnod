@@ -70,6 +70,8 @@
 | 052 | Say what happens next, and never leave someone with nowhere to go | Accepted |
 | 053 | The growth prompt: when it shows, where it goes, what is counted | Accepted |
 | 054 | Link previews: fixed words, written for whoever receives them | Accepted |
+| 055 | What search engines are told | Accepted |
+| 056 | The guides: very plain words, nothing invented | Accepted |
 
 ---
 
@@ -850,6 +852,34 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 **Was.** One picture, "Your delivery pass", the same text for all three roles. It said the title twice, asked for nothing, and read wrongly on the rider's link and the home page.
 
+### 055. What search engines are told
+
+**Decision (T6.4).**
+- The sitemap lists only the public pages: `/`, `/new/`, `/privacy/`, and the guides when they exist (T6.5).
+- Card pages are `noindex` in the page and in the response header. They get no canonical address.
+- `robots.txt` blocks nothing. Blocking `/c/`, `/r/` or `/v/` would stop search engines reading their `noindex`, and could stop link previews for bots that obey the file.
+- The home title is "DropNod | Free delivery pass for online sellers", so a search result says what it is.
+- Structured data says only fixed, true things: a free web app. No ratings or counts, so no rich search result is expected.
+
+### 056. The guides: very plain words, nothing invented
+
+**Decision (T6.5).**
+- Two pages: what to send your rider, and how to stop wasted trips. Their links come from `lib/guides.ts`, used by the home page and the sitemap. There is no `/guides` index page for two links.
+- Many readers have had little schooling. Short words, short lines, numbered steps, an example where a word could be unclear.
+- No invented stories, figures or rider company rules. Where a cost varies, the guide says to ask the rider.
+- Each is useful without DropNod, and ends with one button to `/new`.
+- The advice was checked against web sources on 2026-12-24 (delivery company blogs, one seller's 30-day test, a Nairaland thread), which added three points: a change of place, money on delivery, and how long the rider waits. No sellers or riders were interviewed; correct the guides when real ones disagree.
+
+### 057. Network states on an open pass
+
+**Decision (T7.1).**
+- All three passes warn "This may be out of date" when a check fails or the phone goes offline.
+- "You are offline" retries by itself when the connection returns.
+- When the delivery time ends while the page is open, the screen shows it at once, with or without a connection, then asks the server.
+- Buttons are **not** disabled offline. Phones often misreport their connection, and a dead button explains nothing; a tap already says what went wrong.
+
+**Not covered.** Opening a link with no connection shows the browser's own page. That needs offline support, which v1 leaves out.
+
 ## Changes of mind
 
 | What | Was | Became | Why |
@@ -885,7 +915,6 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The free plan's rate-limiting binding (T7.2).
 - Whether the privacy notice must name a person or business, and a lawyer's read of it (048).
 - `/new` without JavaScript shows a form that cannot be sent, with no message saying why (046).
-- A "may be out of date" state for offline after a page has loaded, and refresh on focus.
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, log check).
 - Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. The rider link was opened from WhatsApp on an iPhone (seen during the T3.3 check). T4.1 (the vendor pass) was checked in a browser against a local site: every state, the customer's WhatsApp message from "Send to customer", and the rider screen after its header was shared with the vendor pass. It has not been checked on the deployed site or an Android phone. The pass number on every screen is the first four characters of the card id (`serialize.ts`), so it can contain `_` and `-` and look-alike characters (0 and O, 1 and l and I), although people are meant to read it out. It is display only, so it could be made from a clearer alphabet with no migration; this is a contract change and has not been decided. T3.2 (deliver) and T3.3 (PIN entry) were checked on the deployed site on an iPhone: a wrong PIN with the tries left, the locked state, and "not yet recorded" in airplane mode. A successful delivery was not seen on a phone, and neither was an Android phone. Whether the phone keyboard now stays up after a wrong PIN on an iPhone (037) is not yet checked. The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless; the test that tampers with a signature now changes the first character.
 - Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.

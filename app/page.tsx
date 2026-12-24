@@ -1,23 +1,57 @@
 import { SecurityCameraIcon, TicketIcon } from "@phosphor-icons/react/dist/ssr";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClasses } from "@/components/Button";
 import { PassPreview } from "@/components/PassPreview";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/previews";
+import { GUIDES } from "@/lib/guides";
+
+export const metadata: Metadata = {
+  title: "DropNod | Free delivery pass for online sellers",
+  alternates: { canonical: "/" },
+};
+
+// Tells search engines what this is. Only true, fixed facts: no ratings or counts.
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "DropNod",
+  url: `${SITE_URL}/`,
+  description: SITE_DESCRIPTION,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Any",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" },
+};
 
 const STEPS = [
-  ["You", "Fill in one short form. Send your customer and rider their links on WhatsApp."],
+  [
+    "You",
+    "Fill in one short form. Send your customer and rider their links on WhatsApp.",
+  ],
   [
     "Customer",
     // Kept together, so a line never ends on "4-".
     <>
-      Taps Yes, says where the rider should stop, gets a <span className="whitespace-nowrap">4-digit PIN</span>.
+      Taps Yes, says where the rider should stop, gets a{" "}
+      <span className="whitespace-nowrap">4-digit PIN</span>.
     </>,
   ],
-  ["Rider", "Sees where to go. Enters the customer’s PIN when handing over the parcel."],
+  [
+    "Rider",
+    "Sees where to go. Enters the customer’s PIN when handing over the parcel.",
+  ],
 ] as const;
 
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-[440px] px-[20px] pb-12 md:max-w-[920px]">
+      {/* A data block, never run. `<` is escaped so no text in it can close the tag. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c"),
+        }}
+      />
       <header className="mb-4 flex flex-wrap items-center justify-between gap-x-3 md:mb-0">
         <p className="flex min-h-14 items-center gap-2 font-bold">
           <SecurityCameraIcon aria-hidden="true" weight="bold" size={26} />
@@ -76,6 +110,18 @@ export default function Home() {
       </div>
 
       <footer className="border-t-2 border-dashed border-ink pt-3">
+        <ul>
+          {GUIDES.map((guide) => (
+            <li key={guide.path}>
+              <Link
+                href={guide.path}
+                className="inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+              >
+                {guide.link}
+              </Link>
+            </li>
+          ))}
+        </ul>
         <Link
           href="/privacy"
           className="inline-flex min-h-14 items-center font-bold underline underline-offset-4"

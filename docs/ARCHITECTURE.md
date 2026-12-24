@@ -147,6 +147,8 @@ components/           # shared UI: Barrier, Button, Field, Notice, PassBlock, Ch
 app/new/              # /new: page.tsx (server) and NewPass.tsx (the form, client)
 app/r/                # /r/#: page.tsx (server) and RiderScreen.tsx (client)
 app/v/                # /v/#: page.tsx (server) and VendorScreen.tsx (client)
+app/sitemap.ts, app/robots.ts  # built into sitemap.xml and robots.txt; a new public page is added to the sitemap list
+lib/guides.ts         # the guide pages' addresses and link words
 lib/previews.ts       # SITE_URL and what a shared link looks like (fixed words, two pictures)
 lib/client/           # growth.ts (counts a tap on the growth prompt), api.ts (fetch with 10s timeout), storage.ts (safe localStorage), draftName.ts (the name tried out on `/`, carried to `/new`), logbook.ts (the saved passes checked with the server, filtered and sorted), useLogbook.ts (loads and re-checks it for the screen), useHash.ts (the part of the address after #), newPass.ts (form checks, request-id rule, failure wording), share.ts (WhatsApp message wording and wa.me links), cardState.ts (link from the address, response to screen state), useCard.ts (loads the card for a link; `replace()` puts a newer card on screen; `refreshed` counts the checks that got an answer, so a screen can drop what was true only until the pass was read again; `authed()` in api.ts sends the token in a header, with an optional JSON body), confirm.ts (the one-tap call and what its answer means for the screen), location.ts (one GPS reading: good, weak or why not), details.ts (saving where the rider should stop, through the confirm endpoint), maps.ts (the rider's map link), deliver.ts (sending the rider's PIN and what each answer means for the screen), vendorAnswer.ts (the vendor's approve, keep-the-old-time and set-another-time calls and what each reply means for the screen), vendorClose.ts (the vendor's cancel, delivered-without-the-PIN and delete calls and what each reply means for the screen)
 shared/               # used by page and Worker: schemas.ts (Zod request bodies), phone.ts (normalising, display and as-you-type spacing of Nigerian numbers), status.ts (status rules), windows.ts (window and expiry rules), lagos.ts (Lagos days, clock times and window labels), card.ts (response types)
@@ -215,7 +217,7 @@ Install with Yarn 4 (`nodeLinker: node-modules`). Next.js 16 and Tailwind 4. Sta
 
 - **Two deploys, API first:** the Worker (`worker/wrangler.jsonc`: D1, cron, rate limit, `workers_dev: false`), then Pages (root `wrangler.jsonc`: service binding `API`). Deploy Pages with `--branch main`, or a slice branch only makes a preview.
 - **Name:** `dropnod.pages.dev` is only yours if the project name is free; claim it in T0.2.
-- **Indexed:** `/`, `/new`, guide pages and `/privacy`. **Never indexed:** `/v/`, `/c/`, `/r/`.
+- **Indexed:** `/`, `/new`, guide pages and `/privacy`. **Never indexed:** `/v/`, `/c/`, `/r/`, which `robots.txt` still allows so their `noindex` can be read (DECISIONS 055).
 - **Built at export time:** titles, descriptions, canonical URLs, `sitemap.xml`, `robots.txt`, structured data and preview image.
-- **Site address:** keep it in one `SITE_URL` variable, so a later domain is a one-line change.
+- **Site address:** `SITE_URL` in `lib/previews.ts` is the only place it is written (previews, canonical addresses, sitemap, robots, structured data), so a later domain is a one-line change.
 - **Moving later:** redirect `pages.dev` to the new domain with 301s. Expect a temporary search dip, and saved logbooks will not carry over.

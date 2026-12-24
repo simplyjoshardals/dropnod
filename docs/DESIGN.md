@@ -141,6 +141,7 @@ A locked PIN outranks a time that is over.
 | `Fold` | Native `<details>` for optional fields (customer's number, rider). Opens itself when it holds an error |
 | `Skeleton` | A blank pass with the barrier down; no shimmer |
 | `PassPreview` | The example pass on `/`: the box "Try it: your customer’s name", then a pass marked "Example" with "For {first name}", the item and time, and a `wait` strip "Waiting for {first name}’s yes". Empty box: "Tunde". A name is cut short only when its line has no room left, so nothing moves. Not the real pass: it has no number, PIN or contacts |
+| `Guide` | The text page used by the two guides (056): “DropNod” link home, a large heading, one line, the guide, then a dashed line, one sentence about DropNod and the primary “Make a delivery pass” button |
 | `Logbook` | "Your deliveries": rows ruled with solid 2px lines inside a pass border (dashed lines stay for tear-offs within one pass). Each row is one link, stacked: day (bold, soft), time window (display, 30px), customer's first name and item, `Badge`. The focus ring is inset. "Create a pass" sits under the rows, and in the empty state |
 | `GrowthPrompt` | Under the customer’s pass, outside its border: “You sell too?” and an underlined link (not a button) to `/new` in a new tab. Absent while the pass awaits an answer (053) |
 
@@ -158,7 +159,7 @@ A locked PIN outranks a time that is over.
 
 ## 5. Screens and states
 
-All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow after 5s, offline (marked "may be out of date", actions disabled), unavailable, conflict, rate limited, server down, window passed.
+All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow after 5s, offline (marked "may be out of date"; buttons stay on and say what went wrong when tapped), unavailable, conflict, rate limited, server down, window passed.
 
 | Screen | Content | Its own states |
 |---|---|---|
@@ -237,6 +238,8 @@ All card screens (`/v/#`, `/c/#`, `/r/#`) share: loading (blank pass), slow afte
 
 A contact is the name, the number written once as selectable text, and a "Call" button (the number stays readable where `tel:` fails). The rider is labelled "your rider" and shows first name only. The PIN is shown only while the delivery is confirmed, in large display type with no Copy button, above "Give this to the rider only when you receive your parcel." It is hidden while a new time is requested, because a rider cannot deliver then. "The time is over" uses the server's time, never the phone's clock. The new-time button arrives in T4.3. The PIN and the heading shrink with the screen width, so large text does not clip them. While loading, a skeleton of the same blocks shows, with "Still loading. Your connection may be slow." after 5 seconds. A link for another role, a forged, expired or missing link, and an empty address all show the same "This link is not working" block, which never says why. Offline, timeout, server down and rate limited each have a plain message and "Try again". The page tells the Worker once that the customer opened the link, and only while the tab is visible, so a link-preview robot is not counted.
 | `/r/#` | Verdict, gate code, landmark, map, call the customer or the seller, PIN entry (T3.3) | no rider details needed, no address, open street (no gate code: landmark takes the big box), wrong PIN, locked, not yet recorded |
+| `/guides/what-to-send-your-rider/` | A numbered list of what to send, a message to copy, and “Before the rider leaves” (056) | default, without JavaScript |
+| `/guides/stop-wasted-trips/` | Eight numbered steps, parted by dashed lines (056) | default, without JavaScript |
 | `/privacy` | Plain words under seven headings, with a link home (048) | default, without JavaScript |
 | 404 | Stop-colour verdict block "WRONG GATE", barrier down, plain explanation, 56px "Go to DropNod home" button. `noindex` | default |
 
@@ -333,9 +336,11 @@ A delivered or cancelled pass shows only the verdict, barrier and customer conta
 | Dead passes removed | One line saying how many were taken off the list |
 | Storage blocked | A wait notice: open in Chrome or Safari, or use the saved private link |
 
-**`/` as built in T6.1.** Phone spacing (052): the heading has a line height of 1.05, the sections are 32px apart and the steps have 20px above and below; from 768px these are tighter. For a visitor who knows nothing (046). Order on a phone: "DropNod" and "Your deliveries" (to `/v/`); the heading "Make sure your customer is in before your rider leaves"; "For people who sell online and send orders by rider. DropNod isn’t a courier: you use your own rider."; the name box and the example pass (`PassPreview`); "Make a delivery pass" (to `/new`); "Free. No sign-up. No app to install."; then "How it works", parted by dashed lines: You, "Fill in one short form. Send your customer and rider their links on WhatsApp."; Customer, "Taps Yes, says where the rider should stop, gets a 4-digit PIN."; Rider, "Sees where to go. Enters the customer’s PIN when handing over the parcel." A "Privacy" link sits at the foot, above a dashed line. From 768px the heading and the line sit on the left, the box, pass and button on the right, and "How it works" runs below both in three columns. There is no barrier: it took too much room (removed after seeing it built). The heading is 40px, and 30px on screens under 700px high (050). Without JavaScript everything shows with the sample name, and there is no box. The header wraps with large text.
+**`/` as built in T6.1.** Phone spacing (052): the heading has a line height of 1.05, the sections are 32px apart and the steps have 20px above and below; from 768px these are tighter. For a visitor who knows nothing (046). Order on a phone: "DropNod" and "Your deliveries" (to `/v/`); the heading "Make sure your customer is in before your rider leaves"; "For people who sell online and send orders by rider. DropNod isn’t a courier: you use your own rider."; the name box and the example pass (`PassPreview`); "Make a delivery pass" (to `/new`); "Free. No sign-up. No app to install."; then "How it works", parted by dashed lines: You, "Fill in one short form. Send your customer and rider their links on WhatsApp."; Customer, "Taps Yes, says where the rider should stop, gets a 4-digit PIN."; Rider, "Sees where to go. Enters the customer’s PIN when handing over the parcel." At the foot, below a dashed line: links to the two guides, then "Privacy". From 768px the heading and the line sit on the left, the box, pass and button on the right, and "How it works" runs below both in three columns. There is no barrier: it took too much room (removed after seeing it built). The heading is 40px, and 30px on screens under 700px high (050). Without JavaScript everything shows with the sample name, and there is no box. The header wraps with large text.
 
 **Privacy links.** On `/new`, above "Create pass": "Pass details are deleted 3 days after the delivery time.", with "Privacy (opens in a new tab)" following in the text. The same link follows "Your seller and rider will see these directions." on `/c/#`. It has padding for a finger rather than a row of its own (049). The privacy page counts in days, as `/new` does.
+
+**An open pass (057).** The warning above shows on all three passes when a check fails or the phone goes offline. "You are offline" tries again by itself when the connection returns. When the delivery time ends on an open page, the pass changes at once and is checked again.
 
 **Customer flow:** one tap confirms and saves at once. Then ask "Where should the rider stop?" as a second, optional save. A customer who leaves halfway has still confirmed.
 
@@ -358,7 +363,7 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 | Moment | Copy |
 |---|---|
 | Empty logbook | "Nothing going out today." with the "Create a pass" button |
-| Offline | "Network is poor. This may be out of date." |
+| Pass may be old | "This may be out of date. We could not check for changes. Check your internet.", with "Check again" |
 | Send failed | "Not sent. Your details are still here. Try again." Offline starts "Network is poor.", a timeout starts "This is taking too long.", a server fault starts "Something went wrong on our side." |
 | Empty required box | Say what to do: "Enter your business name.", "Enter the customer's name.", "Say what you are sending." Never "Required" |
 | Opt-in tick (consent v2) | "DropNod may message me on WhatsApp about new features." |
@@ -379,7 +384,7 @@ Plain English as spoken in Lagos offices and estates. Short and polite. Say what
 
 Every WhatsApp message is short paragraphs: ⏎ means a line break, ⏎⏎ a blank line. The link always sits alone on the last line, after a line ending in a colon. The greeting follows the time of day in Lagos, at the moment the pass is created: "Good morning" before noon, "Good afternoon" until 5PM, "Good evening" after. The day reads "today", "tomorrow", or "Fri 18 Dec". Names are first names only. Messages go out as `https://wa.me/{number}?text=…` (digits only, text URL-encoded), or `https://wa.me/?text=…` when no number was given. Link previews: a striped barrier and fixed words, no personal details (below).
 
-**Previews and icons (T6.3, 054).** Two pictures (1200×630, under 300 KB), each with "DropNod" and a level striped barrier inside the middle square, so a square crop keeps them. `public/og.png`, for card links, adds "Delivery pass". `public/og-site.png`, for `/`, `/new` and `/privacy`, has the barrier and a large "DropNod" only: a sentence in the picture was unreadable clutter on a phone. All words are fixed; no title repeats its picture:
+**Previews and icons (T6.3, 054).** Two pictures (1200×630, under 300 KB), each with "DropNod" and a level striped barrier inside the middle square, so a square crop keeps them. `public/og.png`, for card links, adds "Delivery pass". `public/og-site.png`, for `/`, `/new`, `/privacy` and the guides, has the barrier and a large "DropNod" only: a sentence in the picture was unreadable clutter on a phone. All words are fixed; no title repeats its picture:
 
 | Link | Title | Line |
 |---|---|---|
@@ -387,7 +392,7 @@ Every WhatsApp message is short paragraphs: ⏎ means a line break, ⏎⏎ a bla
 | Rider | Delivery for you to drop off | See where to go. |
 | Seller | Your private seller link | Keep it to yourself. |
 | `/` | Make sure your customer is in before your rider leaves | For people who sell online and send orders by rider. |
-| `/new`, `/privacy` | the page title | the page description |
+| `/new`, `/privacy`, guides | the page title | the page description |
 
 The picture and the icons keep the `Barrier` component’s proportions (post 36×96; arm 28 tall, 36 below the top of the post), so change them together. Icons: the barrier in `app/icon.svg`, `app/favicon.ico` and `app/apple-icon.png`.
 

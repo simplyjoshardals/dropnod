@@ -7,6 +7,7 @@ const DESCRIPTION = "Make a delivery pass in seconds. Your customer confirms, yo
 export const metadata: Metadata = {
   title: "Create a delivery pass | DropNod",
   description: DESCRIPTION,
+  alternates: { canonical: "/new/" },
   ...preview("Create a delivery pass | DropNod", DESCRIPTION),
 };
 

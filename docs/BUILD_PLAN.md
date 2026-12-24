@@ -196,11 +196,11 @@ What strangers see.
   - Build: Favicon, preview image, metadata, prompt and `growth` event
   - Done when: WhatsApp preview shows no personal details
   - Depends on: T2.2
-- [ ] **T6.4 SEO basics** (2h)
+- [x] **T6.4 SEO basics** (2h)
   - Build: `SITE_URL` (exists since T6.3, in `lib/previews.ts`), titles, descriptions, canonical URLs, `sitemap.ts`, `robots.ts`, structured data, `noindex` on card pages
   - Done when: Sitemap lists only public pages; card pages are `noindex`
   - Depends on: T6.1, T6.2
-- [ ] **T6.5 Two guide pages** (3h)
+- [x] **T6.5 Two guide pages** (3h)
   - Build: Plain guides, such as what to send your dispatch rider, and how to cut failed deliveries in Lagos, each linking to `/new`
   - Done when: Each answers one real question in your own words
   - Depends on: T6.4
@@ -211,7 +211,7 @@ What strangers see.
 
 Required before you publish.
 
-- [ ] **T7.1 Network states** (3h)
+- [x] **T7.1 Network states** (3h)
   - Build: Offline, slow, rate limited, server down, window passed
   - Done when: Each can be triggered and looks designed
   - Depends on: T4.5
