@@ -89,7 +89,7 @@ A successful answer is the customer's card. The rider's pass shows DO NOT GO fro
 | `delivered` | The PIN delivery that really closes the pass (not a repeat of the same PIN, and never a delivery the vendor closed without the PIN). |
 | `growth_click` | Every `POST /api/events/growth`. It counts taps, not people. |
 
-**Growth prompt taps (`POST /api/events/growth`).** No token. The body and headers are never read, so no personal data arrives. It adds one to today's `growth_click` and answers **204** with no content, also when the count could not be saved. Any other method is `GONE`. It can be called by anyone and repeated, so the total is rough; rate limiting is T7.2 (DECISIONS 053).
+**Growth prompt taps (`POST /api/events/growth`).** No token. The body and headers are never read, so no personal data arrives. It adds one to today's `growth_click` and answers **204** with no content, also when the count could not be saved. Any other method is `GONE`. It can be called by anyone, so the total is rough. More than 10 calls a minute from one IP address are `RATE_LIMITED` and not counted (DECISIONS 053, 058).
 
 **Delivering (`POST /api/card/deliver`).** Rider token only (customer or vendor get `FORBIDDEN`; a replaced, wrong or missing rider link gets `GONE`). The body is `{ "pin": "0000" }`, exactly four digits, checked before anything else, so a badly typed PIN never spends a try (`INVALID_INPUT`). No `version` is sent. In order:
 
@@ -100,7 +100,7 @@ A successful answer is the customer's card. The rider's pass shows DO NOT GO fro
 5. A wrong guess answers `WRONG_PIN` (422) with `triesLeft` (5 minus the tries used, never below 0). The pass does not change and `version` does not move.
 6. **Step 2, a second `UPDATE`:** sets `DELIVERED`, `delivered_at`, `delivered_via = 'PIN'` and adds one to `version`, only if the pass is still confirmed and the rider link is still current. If nothing changed (the vendor cancelled or swapped riders in between), the answer is `NOT_ALLOWED`, unless another tap with this PIN just delivered it, which is 200.
 
-A successful answer is the rider's card (status `DELIVERED`, no PIN). Rate limiting by IP arrives in T7.2; the five-try lock is the exact limit.
+A successful answer is the rider's card (status `DELIVERED`, no PIN). Too many tries in a minute are `RATE_LIMITED` before a try is spent; the five-try lock is the exact limit.
 
 **Adding or swapping the rider (`PUT /api/card/rider`).** Vendor token only (customer or rider get `FORBIDDEN`; a wrong or missing link gets `GONE`). The body is `{ version, riderName, riderPhone }`, and **both** are required: this endpoint replaces the rider, it never clears it (a pass with no rider gets its first one the same way). The name is trimmed and the number is written as 234XXXXXXXXXX. Fields not listed here (`status`, the PIN, `riderVersion`) are ignored. In order:
 
@@ -216,6 +216,8 @@ interface ApiError {
 | `WRONG_PIN` | 422 | Tries left |
 | `PIN_LOCKED` | 423 | "Ask the vendor to confirm delivery" |
 | `RATE_LIMITED` | 429 | Wait a minute |
+
+**Which requests can be `RATE_LIMITED` (DECISIONS 058).** `POST /api/cards`: 20 a minute per IP address. Every `/api/card` request that is not a `GET`: 20 a minute per pass and role, checked after the token, before the body. `POST /api/events/growth`: 10 a minute per IP address. Nothing is saved or counted when refused.
 | `UNAVAILABLE` | 503 | Server down or daily limit |
 
 `OFFLINE` and `TIMEOUT` (10s) are decided by the browser.

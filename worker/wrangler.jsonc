@@ -8,6 +8,16 @@
   "preview_urls": false,
   // Hourly cleanup of expired passes (`scheduled` in index.ts).
   "triggers": { "crons": ["0 * * * *"] },
+  // Rate limits (worker/lib/rateLimit.ts). `period` must be 10 or 60 seconds. `namespace_id` is any number that is not
+  // used by another limiter in this account.
+  "ratelimits": [
+    // Making a pass, per IP address.
+    { "name": "CREATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    // Changing a pass (PIN tries too), per pass and role.
+    { "name": "CHANGE_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
+    // The "make your own delivery pass" tap counter, per IP address.
+    { "name": "GROWTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

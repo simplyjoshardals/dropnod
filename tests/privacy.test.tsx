@@ -16,6 +16,7 @@ describe("/privacy", () => {
     for (const line of [
       "stops working 3 days after",
       "taps on “Make your own delivery pass”",
+      "used to limit how many passes can be made",
       "never lasts more than 21 days",
       "recovered for up to 7 more days",
       "Stop contacting me",

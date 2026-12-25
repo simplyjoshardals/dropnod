@@ -21,7 +21,7 @@
 - **T0.2, T0.4:** Cloudflare setup and CSP on a static export may be unfamiliar.
 - **T0.5, T2.4:** WhatsApp's browser may block GPS or lose storage.
 - **T1.2, T2.1, T3.2, T4.2:** a mistake exposes another person's data or fakes a delivery.
-- **T7.2:** free-tier behaviour of the rate-limit binding is unconfirmed.
+- **T7.2:** free-tier behaviour of the rate-limit binding was unconfirmed; it works (DECISIONS 058).
 
 ## Definition of done (every slice)
 
@@ -215,7 +215,7 @@ Required before you publish.
   - Build: Offline, slow, rate limited, server down, window passed
   - Done when: Each can be triggered and looks designed
   - Depends on: T4.5
-- [ ] **T7.2 Limits and counts** (3h) · RISKY
+- [x] **T7.2 Limits and counts** (3h) · RISKY
   - Build: Rate-limit binding, check the daily counts (the hourly cleanup was built in T6.2)
   - Done when: Repeated calls are limited; counts hold no personal data
   - Depends on: T3.2

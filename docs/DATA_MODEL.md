@@ -260,7 +260,7 @@ If a statement changes no rows, return a conflict and reload. Never report succe
 | String-built SQL | Injection | `.bind()` only |
 | Injected script on a page | Steals saved vendor links | No raw HTML, strict CSP, no third-party scripts |
 
-**Rate limits:** use the Workers rate-limiting binding for create, update and PIN routes, keyed by IP for create and by card for the rest. It is approximate and per location, with 10 or 60 second periods, so it only slows abuse. The 5-attempt PIN lock in D1 is the exact limit. Many mobile users share an IP, so keep the create limit generous.
+**Rate limits (DECISIONS 058):** the Workers rate-limiting binding, over 60 seconds: making a pass 20 per IP address; any change to a pass, PIN tries included, 20 per pass and role; the tap counter 10 per IP address. Opening a pass is not limited. It is approximate and per location, so it only slows abuse, and if it fails the request goes through. The 5-attempt PIN lock in D1 is the exact limit. Nothing about the caller is stored.
 
 ## 4. Indexes and performance
 

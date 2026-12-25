@@ -46,7 +46,7 @@ export default function Privacy() {
       <h1 className="font-display text-pin uppercase leading-[0.95]">Privacy</h1>
       <p className="mt-3 mb-5 text-pretty">
         DropNod makes a delivery pass so a seller, a customer and a rider know the same thing. It is run from Lagos,
-        Nigeria. Last updated <span className="whitespace-nowrap">23 December 2026</span>.
+        Nigeria. Last updated <span className="whitespace-nowrap">25 December 2026</span>.
       </p>
 
       <Part title="What is on a pass">
@@ -103,6 +103,10 @@ export default function Privacy() {
       <Part title="Other services">
         <ul className={list}>
           <li>Cloudflare hosts DropNod and its database, possibly outside Nigeria. Like any host, it sees your internet address.</li>
+          <li>
+            To stop abuse, that address is also used to limit how many passes can be made, and taps counted, in a
+            minute. DropNod does not save it.
+          </li>
           <li>When you send a message with WhatsApp, WhatsApp receives what is in it.</li>
           <li>When a rider or seller taps “Open map”, Google Maps receives the location.</li>
         </ul>

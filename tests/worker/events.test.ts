@@ -40,6 +40,16 @@ describe("POST /api/events/growth", () => {
     expect(log).toHaveBeenCalledOnce();
   });
 
+  it("does not count a call that is over the limit, and keys the limit by IP address", async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    env = { DB: ctx.db, GROWTH_LIMIT: { limit } } as unknown as Env;
+    const res = await tap({ headers: { "cf-connecting-ip": "203.0.113.7" } });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: { code: "RATE_LIMITED" } });
+    expect(limit).toHaveBeenCalledWith({ key: "203.0.113.7" });
+    expect(rows()).toEqual([]);
+  });
+
   it("only counts a POST, so a link preview or a crawler opening the address counts nothing", async () => {
     const res = await app.request("/api/events/growth", {}, env);
     expect(res.status).toBe(404);

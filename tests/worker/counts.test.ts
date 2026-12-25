@@ -145,3 +145,11 @@ describe("daily counts", () => {
     log.mockRestore();
   });
 });
+
+describe("what the counts can hold", () => {
+  it("has room for a date, a fixed name and a number, and nothing about a person", () => {
+    const columns = ctx.sqlite.prepare("SELECT name FROM pragma_table_info('daily_counts')").all().map((c) => (c as { name: string }).name);
+    expect(columns).toEqual(["day", "metric", "count"]);
+    expect(() => sql("INSERT INTO daily_counts (day, metric, count) VALUES ('2026-12-25', '2348051234567', 1)")).toThrow();
+  });
+});

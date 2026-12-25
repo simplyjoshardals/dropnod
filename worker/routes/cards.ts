@@ -5,14 +5,17 @@ import { createCard, hasLead } from "../db/cards";
 import { readBody } from "../lib/body";
 import { apiError } from "../lib/errors";
 import { cardLinks } from "../lib/links";
+import { overLimit } from "../lib/rateLimit";
 import { toVendorCard } from "../lib/serialize";
 import { assertSecret } from "../lib/tokens";
 
 export const cards = new Hono<{ Bindings: Env }>();
 
-// POST /api/cards: the only route with no token. Safe to repeat with the same requestId.
+// POST /api/cards: makes a pass, with no token. Safe to repeat with the same requestId. Limited per IP address, and
+// generously, because many phones on one mobile network share an address. The address is never stored or logged.
 cards.post("/", async (c) => {
   const secret = assertSecret(c.env.TOKEN_SECRET); // before anything is written
+  if (await overLimit(c.env.CREATE_LIMIT, c.req.header("cf-connecting-ip"))) return apiError(c, "RATE_LIMITED");
 
   const body = await readBody(c, createCardSchema);
   if ("response" in body) return body.response;

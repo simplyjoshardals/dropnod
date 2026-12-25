@@ -72,6 +72,8 @@
 | 054 | Link previews: fixed words, written for whoever receives them | Accepted |
 | 055 | What search engines are told | Accepted |
 | 056 | The guides: very plain words, nothing invented | Accepted |
+| 057 | Network states on an open pass | Accepted |
+| 058 | Rate limits: what is limited, by what, and what happens when the limiter fails | Accepted |
 
 ---
 
@@ -113,7 +115,7 @@
 
 **Decision.** Use only free plans: Pages, Workers, D1 and a Cron Trigger. WhatsApp `wa.me` links and a plain map link need no key or fee. No paid SMS, no paid map tiles.
 
-**Consequences.** Free limits are real (100,000 Worker requests a day, D1 daily row limits). Daily counts make it visible when a limit is near. The rate-limiting binding on the free plan is unconfirmed and is checked in T7.2.
+**Consequences.** Free limits are real (100,000 Worker requests a day, D1 daily row limits). Daily counts make it visible when a limit is near. The rate-limiting binding was confirmed to work on the free plan in T7.2 (058).
 
 **Reconsider if** a limit is hit in real use, or vendor accounts and paid messaging arrive.
 
@@ -502,7 +504,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **The same PIN again after it worked is a success** that spends nothing, so a retry after a lost reply does not show an error for a delivery that went through. A different PIN on a delivered pass is `NOT_ALLOWED`.
 - **A late rider can still deliver.** The window does not matter, only that the pass has not expired.
 - **The route checks first, and the SQL checks again.** The checks in the route give fast, clear answers; the same rules inside the `UPDATE`s are what hold when the pass changes in between.
-- **No rate limiting here.** The binding is T7.2; the five-try lock is the exact limit.
+- **No rate limiting here.** It arrived in T7.2 (058); the five-try lock is the exact limit.
 
 **How it is checked.** Tests run the real SQL, including 20 guesses at once, and the two updates are tested on their own. Ten deliberate breakages (no cap in the SQL, no cap in the route, no status check, no rider check, no expiry check, comparing before spending, a response that leaks the PIN, and more) each made a test fail. Twenty parallel requests to a local Worker and database also checked exactly five.
 
@@ -838,7 +840,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - A tap is counted by `POST /api/events/growth`: no token, no body, `204`. A failed count is silent on purpose, because the link must still open and there is nothing the customer could do. This is the one exception to "never fail silently".
 - The privacy page names these taps in its list of counts.
 
-**Limits.** Anyone can call the address, so the total is rough until rate limiting (T7.2). It counts taps, not people.
+**Limits.** Anyone can call the address, so the total is rough; rate limiting (058) only slows repeat calls. It counts taps, not people.
 
 ### 054. Link previews: fixed words, written for whoever receives them
 
@@ -912,9 +914,36 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 - Confirm a domain and an X handle (`dropnod.pages.dev` is live).
 - Node 26 compatibility, and the ESLint 10 peer warning.
-- The free plan's rate-limiting binding (T7.2).
 - Whether the privacy notice must name a person or business, and a lawyer's read of it (048).
 - `/new` without JavaScript shows a form that cannot be sent, with no message saying why (046).
 - DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, log check).
 - Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. The rider link was opened from WhatsApp on an iPhone (seen during the T3.3 check). T4.1 (the vendor pass) was checked in a browser against a local site: every state, the customer's WhatsApp message from "Send to customer", and the rider screen after its header was shared with the vendor pass. It has not been checked on the deployed site or an Android phone. The pass number on every screen is the first four characters of the card id (`serialize.ts`), so it can contain `_` and `-` and look-alike characters (0 and O, 1 and l and I), although people are meant to read it out. It is display only, so it could be made from a clearer alphabet with no migration; this is a contract change and has not been decided. T3.2 (deliver) and T3.3 (PIN entry) were checked on the deployed site on an iPhone: a wrong PIN with the tries left, the locked state, and "not yet recorded" in airplane mode. A successful delivery was not seen on a phone, and neither was an Android phone. Whether the phone keyboard now stays up after a wrong PIN on an iPhone (037) is not yet checked. The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless; the test that tampers with a signature now changes the first character.
 - Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.
+
+---
+
+### 058. Rate limits: what is limited, by what, and what happens when the limiter fails
+**Status:** Accepted (T7.2). **Where:** `worker/lib/rateLimit.ts`, `worker/lib/auth.ts`, `worker/routes/cards.ts`, `worker/routes/events.ts`, `worker/wrangler.jsonc`.
+
+**Context.** Anyone can call the API. It was not known whether Cloudflare enforces its rate-limiting binding on the free plan.
+
+**Decision.** Use the binding, three limits, each over 60 seconds:
+
+| What | Limit | Counted by |
+|---|---|---|
+| Making a pass | 20 | IP address (`cf-connecting-ip`) |
+| Changing a pass, PIN tries included | 20 | pass and role |
+| "Make your own delivery pass" tap counter | 10 | IP address |
+
+- **The change limit lives in `requireRole`** and covers every method except `GET`, so a new action is limited without anyone remembering to add it. It runs after the token check, so bad links and the wrong role use up nothing.
+- **Pass and role, not pass alone,** so a customer tapping again and again cannot stop the rider or the seller.
+- **Opening a pass is not limited.** Pages reload it often, and it changes nothing.
+- **If the limiter is missing or fails, the request goes through.** A fault in an extra protection must not stop a delivery.
+- **Generous numbers,** because many phones on one mobile network share an IP address.
+- **The address is handed to the limiter only.** It is never stored or logged, and the privacy page says so.
+
+**Tested on the live site (25 December 2026).** 150 calls to the tap counter over one connection: 12 accepted, 138 refused. An earlier run of 40 calls, each on a new connection, was never refused. So a caller whose address changes, or who reaches different Cloudflare machines, can get past the limit.
+
+**Consequences.** This slows a simple script. It does not stop a determined one. The exact limit on PIN guessing is still the 5-try lock in D1. If abuse appears, add Turnstile to pass creation. Cloudflare advises against IP keys because people share them; here there is no account to key on.
+
+**Rejected.** Counting calls in D1: it costs a database write on every request from the free daily allowance, and means storing something made from IP addresses.
