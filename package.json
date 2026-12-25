@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:api": "wrangler dev -c worker/wrangler.jsonc --port 8787",
-    "build": "next build && node scripts/csp.mjs out",
+    "build": "next build && node scripts/flatten-prefetch.mjs out && node scripts/csp.mjs out",
     "preview": "next build && wrangler pages dev",
     "db:migrate:local": "wrangler d1 migrations apply dropnod --local -c worker/wrangler.jsonc",
     "db:migrate:remote": "wrangler d1 migrations apply dropnod --remote -c worker/wrangler.jsonc",

@@ -169,7 +169,7 @@ migrations/           # D1 SQL
 tests/                # Vitest
 docs/                 # these planning documents
 public/               # static files and _headers (CSP line filled in at build)
-scripts/              # build helpers: csp.mjs hashes inline scripts after next build
+scripts/              # build helpers: flatten-prefetch.mjs fixes file names from a Windows build; csp.mjs hashes inline scripts after next build
 wrangler.jsonc        # Pages project and service binding
 ```
 
@@ -200,6 +200,8 @@ Count, by day and with no personal data: cards created, buyer pages opened, buye
 | Tests | Vitest + Testing Library; one Playwright flow with `@axe-core/playwright` | Free and enough |
 
 Install with Yarn 4 (`nodeLinker: node-modules`). Next.js 16 and Tailwind 4. Static export does not support `cacheComponents` or `partialPrefetching`, so both stay off. Import only the icons used.
+
+**Prefetch file names:** on Windows, Next.js 16 writes a page's prefetch files into folders, while the browser asks for dotted names, so they were 404s on the live site ([vercel/next.js#92339](https://github.com/vercel/next.js/issues/92339)). `yarn build` runs `scripts/flatten-prefetch.mjs` to rename them. Remove it when Next.js fixes the export.
 
 **CSP:** a static export contains inline scripts and cannot use per-request nonces. `yarn build` runs `next build` and then `scripts/csp.mjs`, which hashes every inline script in `out/**/*.html` and fills the `Content-Security-Policy` line in `out/_headers`. It is a real header, not a `<meta>` tag, because a meta tag ignores `frame-ancestors`. One policy applies to `/*` (the union of all page hashes), because the 404 page is served on any unknown URL. The policy is `default-src 'none'`, scripts from `'self'` plus hashes only, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'none'`. `style-src-attr 'unsafe-inline'` is allowed only because the Barrier sets its angle in a style attribute. When a later slice needs a third-party host (map tiles), add it to `buildCsp` in `scripts/csp.mjs`. Other headers (`Referrer-Policy: no-referrer`, `nosniff`, `Permissions-Policy` allowing geolocation, `X-Robots-Tag: noindex` on `/c/*`, `/v/*`, `/r/*`, long cache on `/_next/static/*`) live in `public/_headers`. Pages Functions and the Worker do not get `_headers`; the Worker sets `no-store` itself. If a page change adds a new kind of inline script, the build picks it up automatically; a CSP error in the console after deploy means the build was skipped (use `yarn deploy:site`, not a bare `next build`).
 
