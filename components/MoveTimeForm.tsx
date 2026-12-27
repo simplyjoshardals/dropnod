@@ -1,6 +1,6 @@
 "use client";
 
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { WarningIcon } from "@/components/icons/WarningIcon";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";

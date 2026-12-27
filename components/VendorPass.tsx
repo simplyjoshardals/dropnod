@@ -1,6 +1,6 @@
 "use client";
 
-import { NavigationArrowIcon } from "@phosphor-icons/react/dist/ssr";
+import { NavigationArrowIcon } from "@/components/icons/NavigationArrowIcon";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AnswerBlock, AnswerFollowUp, ChangeTimeBlock, type Followed } from "@/components/AnswerBlock";
 import { Barrier } from "@/components/Barrier";

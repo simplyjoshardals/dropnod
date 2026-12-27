@@ -219,9 +219,9 @@ Required before you publish.
   - Build: Rate-limit binding, check the daily counts (the hourly cleanup was built in T6.2)
   - Done when: Repeated calls are limited; counts hold no personal data
   - Depends on: T3.2
-- [ ] **T7.3 Accessibility and weight** (2h)
+- [x] **T7.3 Accessibility and weight** (2h)
   - Build: Axe checks, keyboard, screen reader pass, bundle size
-  - Done when: No serious axe errors; first-load JavaScript under 150 KB
+  - Done when: No serious axe errors; first-load JavaScript within budget (`yarn size`, DECISIONS 059)
   - Depends on: T6.1
 - [ ] **T7.4 End-to-end and release** (3h)
   - Build: One Playwright flow, DATA_MODEL security list, production secret, remote migrations

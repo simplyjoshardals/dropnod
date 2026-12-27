@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircleIcon, EyeIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircleIcon } from "@/components/icons/CheckCircleIcon";
+import { EyeIcon } from "@/components/icons/EyeIcon";
 import { Button, buttonClasses } from "@/components/Button";
 import { Notice } from "@/components/Notice";
 import { type ShareLinks, ShareButtons } from "@/components/ShareButtons";

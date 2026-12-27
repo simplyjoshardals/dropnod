@@ -1,6 +1,6 @@
 "use client";
 
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { WarningIcon } from "@/components/icons/WarningIcon";
 import { type InputHTMLAttributes, useId } from "react";
 
 /** Label above, 56px input, error below with a warning icon. The label is never a placeholder. */

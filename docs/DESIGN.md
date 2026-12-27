@@ -48,7 +48,8 @@
 | Spacing | 4, 8, 12, 16, 20, 32, 48. Page padding 20px |
 | Borders | 2px ink for controls, 3px for the gate code box, 2px dashed for tear lines |
 | Elevation | None. Separate with borders and solid blocks |
-| Focus | 3px outline in `--ink`, 2px offset |
+| Focus | 3px outline in `--ink`, 2px offset. Closing a dialog, or backing out of a form, returns focus to the button that opened it |
+| Tap targets | At least 48×48px for every button, link and control that stands on its own. A link inside a sentence keeps the line's height |
 
 **Dark mode** is a gate at night: dark ground, bright reflective status colours with dark text. The barrier stripes stay `#A30F16` and white in both modes.
 
@@ -72,7 +73,7 @@ Decorative (`aria-hidden`). The state is always also written in words.
 
 Implementation (`components/Barrier.tsx`): fixed 112px height so nothing shifts; ink post plus a striped arm (red `#a30f16` and white, the same in light and dark); arm pivots at its left end; `lifting` and `up` both end at -9°; 600ms ease transition, switched off under `prefers-reduced-motion`. The arm bleeds to the right screen edge.
 
-**Phosphor in server components:** import from `@phosphor-icons/react/dist/ssr` (the main entry needs a client context). Always import the `Icon`-suffixed names (`HouseIcon`, `WarningIcon`); the plain names are deprecated. Always pass `aria-hidden`.
+**Icons in code:** import each from its own file, `@/components/icons/HouseIcon`, never from `@phosphor-icons/react` (059). They work in server and client components. Give `weight` and `size`. For a new icon or weight, add it to `scripts/icons.mjs` and run `node scripts/icons.mjs`.
 
 ### Verdicts
 
@@ -145,7 +146,7 @@ A locked PIN outranks a time that is over.
 | `Logbook` | "Your deliveries": rows ruled with solid 2px lines inside a pass border (dashed lines stay for tear-offs within one pass). Each row is one link, stacked: day (bold, soft), time window (display, 30px), customer's first name and item, `Badge`. The focus ring is inset. "Create a pass" sits under the rows, and in the empty state |
 | `GrowthPrompt` | Under the customer’s pass, outside its border: “You sell too?” and an underlined link (not a button) to `/new` in a new tab. Absent while the pass awaits an answer (053) |
 
-**Icons:** Phosphor, `bold` for actions, `fill` for status. Import from `@phosphor-icons/react/dist/ssr` everywhere, client components included (we use no `IconContext`).
+**Icons:** Phosphor, `bold` for actions, `fill` for status, from `components/icons/` (059).
 
 | Meaning | Icon | Meaning | Icon |
 |---|---|---|---|
@@ -253,7 +254,7 @@ A contact is the name, the number written once as selectable text, and a "Call" 
 - **After a request is saved** the pass shows "New time requested" with "Waiting for {vendor} to answer.", the barrier stays down, "Time you asked for" holds the time and the message, and the PIN is hidden (as built in T2.3). Focus moves to the new heading and a hidden status line says "Request sent. {vendor} will answer."
 - **What the others see:** the vendor's pass shows the time and the message asked for. The rider's pass turns red with "DO NOT GO" ("{customer} asked for a new time. Wait for {vendor}.") and never shows the time or the message.
 
-**`/c/#` as built in T2.4.** Until directions are saved, the header ends with "Next: tell the rider where to stop" (a bordered 44px button with a down arrow, smaller than a full button so the PIN stays high; not a `#` link, which would overwrite the token) that scrolls to the block. Once confirmed, and only while the time has not passed, a block after the PIN asks "Where should the rider stop?": "Nearest landmark", then "Is there a gate or security?" (folded, holds "Gate code"), "Note for the rider" (hint "Example: Leave with my neighbour"), "Add my location", the line "Your seller and rider will see these directions." with the privacy link in the same line, and "Save directions". After saving, it becomes a short summary headed "Where your rider will stop", with a visible "Saved. Your rider will see this." and "Change directions", so the contacts stay close. While changing, "Keep as it was" closes the form, and a saved box cannot be emptied ("You can change this, but not leave it empty.").
+**`/c/#` as built in T2.4.** Until directions are saved, the header ends with "Next: tell the rider where to stop" (a bordered 48px button with a down arrow, smaller than a full button so the PIN stays high; not a `#` link, which would overwrite the token) that scrolls to the block. Once confirmed, and only while the time has not passed, a block after the PIN asks "Where should the rider stop?": "Nearest landmark", then "Is there a gate or security?" (folded, holds "Gate code"), "Note for the rider" (hint "Example: Leave with my neighbour"), "Add my location", the line "Your seller and rider will see these directions." with the privacy link in the same line, and "Save directions". After saving, it becomes a short summary headed "Where your rider will stop", with a visible "Saved. Your rider will see this." and "Change directions", so the contacts stay close. While changing, "Keep as it was" closes the form, and a saved box cannot be emptied ("You can change this, but not leave it empty.").
 
 | Location | What shows |
 |---|---|
@@ -429,3 +430,20 @@ An empty gate code never shows as a blank box or a warning.
 
 ## Verify before building
 - Tailwind v4 needs fairly recent browsers (about Chrome 111, Safari 16.4). If older phones matter, use v3.4.
+
+## Screen reader check (T7.3)
+
+Run by hand with TalkBack (Android) or VoiceOver (iPhone), about 10 minutes. No tool can do this one. Swipe right to move to the next item and double-tap to press it.
+
+| # | Do this | It passes if you hear |
+|---|---|---|
+| 1 | Open `/new` and press "Create pass" with everything empty | You land on the first empty box and hear its name and what is wrong |
+| 2 | On the date and time choices | The question, the choice, and whether it is selected |
+| 3 | Make a pass, open the customer link and swipe from the top | The verdict, the day and time, the item and the seller. The barrier picture is not read as a mystery item |
+| 4 | Press "Yes, I can receive it" | That it is confirmed, without you searching for it. The PIN is read digit by digit or as a number you can repeat |
+| 5 | On the rider link, type a wrong PIN | "That PIN is not correct" and how many tries are left |
+| 6 | On the seller link, press "Cancel delivery", then "Keep delivery" | The dialog's title and warning, and you return to "Cancel delivery" |
+| 7 | Press "Copy" under "Show or copy the links" | "Copied" |
+| 8 | Turn on flight mode on an open pass | That you are offline |
+
+Note anything that is silent, read twice, or makes no sense without seeing the screen.

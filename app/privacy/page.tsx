@@ -1,4 +1,4 @@
-import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
+import { SecurityCameraIcon } from "@/components/icons/SecurityCameraIcon";
 import type { Metadata } from "next";
 import { preview } from "@/lib/previews";
 import Link from "next/link";

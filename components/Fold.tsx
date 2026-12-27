@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr";
+import { CaretDownIcon } from "@/components/icons/CaretDownIcon";
 import { type ReactNode, useState } from "react";
 
 /** Optional fields folded away. A native <details>, so it works without scripting. Opens itself to show an error. */

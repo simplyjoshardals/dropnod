@@ -1,8 +1,8 @@
 // The vendor answers a new time the customer asked for (approve or keep the old time), or sets another window.
 // The calls, and the turning of each answer into a next step. Used by components/AnswerBlock.tsx and MoveTimeForm.tsx.
 import type { VendorCard } from "@/shared/card";
-import { fieldErrors, versionOnlySchema, windowSchema } from "@/shared/schemas";
 import { type ApiResult, authed } from "./api";
+import { loadSchemas } from "./loadSchemas";
 
 export type AnswerOutcome =
   /** Saved. Show the new card, and say what the customer and the rider now see. */
@@ -62,16 +62,20 @@ export function answerOutcome(result: ApiResult<VendorCard>, landed: (card: Vend
 
 /** The vendor says yes to the time on screen. The Worker takes the time from the saved request, so only the version is sent. */
 export async function approveNewTime(token: string, version: number, requestedStart: number, options: Options = {}): Promise<AnswerOutcome> {
-  const checked = versionOnlySchema.safeParse({ version });
-  if (!checked.success) return { kind: "invalid", fields: fieldErrors(checked.error) };
+  const rules = await loadSchemas();
+  if (!rules) return { kind: "failed", message: ANSWER_MESSAGES.offline };
+  const checked = rules.versionOnlySchema.safeParse({ version });
+  if (!checked.success) return { kind: "invalid", fields: rules.fieldErrors(checked.error) };
   const result = await authed<VendorCard>("POST", "/api/card/reschedule/approve", token, { ...options, body: checked.data });
   return answerOutcome(result, (card) => card.status === "CONFIRMED" && card.reschedule === null && card.windowStart === requestedStart);
 }
 
 /** The vendor keeps the old time. The customer is asked to say yes to it again. */
 export async function declineNewTime(token: string, version: number, keptStart: number, options: Options = {}): Promise<AnswerOutcome> {
-  const checked = versionOnlySchema.safeParse({ version });
-  if (!checked.success) return { kind: "invalid", fields: fieldErrors(checked.error) };
+  const rules = await loadSchemas();
+  if (!rules) return { kind: "failed", message: ANSWER_MESSAGES.offline };
+  const checked = rules.versionOnlySchema.safeParse({ version });
+  if (!checked.success) return { kind: "invalid", fields: rules.fieldErrors(checked.error) };
   const result = await authed<VendorCard>("POST", "/api/card/reschedule/decline", token, { ...options, body: checked.data });
   const open = (card: VendorCard) => card.status === "AWAITING_BUYER" || card.status === "CONFIRMED";
   return answerOutcome(result, (card) => open(card) && card.reschedule === null && card.windowStart === keptStart);
@@ -80,8 +84,10 @@ export async function declineNewTime(token: string, version: number, keptStart: 
 /** The vendor sets another window. Any request is cleared and the customer is asked to say yes to the new time. */
 export async function moveTime(token: string, version: number, windowStart: number | null, options: Options = {}): Promise<AnswerOutcome> {
   if (windowStart === null) return { kind: "invalid", fields: { windowStart: ANSWER_MESSAGES.pickATime } };
-  const checked = windowSchema.safeParse({ version, windowStart });
-  if (!checked.success) return { kind: "invalid", fields: fieldErrors(checked.error) };
+  const rules = await loadSchemas();
+  if (!rules) return { kind: "failed", message: ANSWER_MESSAGES.offline };
+  const checked = rules.windowSchema.safeParse({ version, windowStart });
+  if (!checked.success) return { kind: "invalid", fields: rules.fieldErrors(checked.error) };
   const result = await authed<VendorCard>("PUT", "/api/card/window", token, { ...options, body: checked.data });
   return answerOutcome(result, (card) => card.status !== "CANCELLED" && card.reschedule === null && card.windowStart === windowStart);
 }

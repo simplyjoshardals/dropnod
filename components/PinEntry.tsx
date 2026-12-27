@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckIcon } from "@/components/icons/CheckIcon";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";

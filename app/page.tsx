@@ -1,4 +1,5 @@
-import { SecurityCameraIcon, TicketIcon } from "@phosphor-icons/react/dist/ssr";
+import { SecurityCameraIcon } from "@/components/icons/SecurityCameraIcon";
+import { TicketIcon } from "@/components/icons/TicketIcon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClasses } from "@/components/Button";
@@ -115,7 +116,7 @@ export default function Home() {
             <li key={guide.path}>
               <Link
                 href={guide.path}
-                className="inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+                className="inline-flex min-h-12 items-center font-bold underline underline-offset-4"
               >
                 {guide.link}
               </Link>

@@ -1,4 +1,6 @@
-import { HouseIcon, SecurityCameraIcon, WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { HouseIcon } from "@/components/icons/HouseIcon";
+import { SecurityCameraIcon } from "@/components/icons/SecurityCameraIcon";
+import { WarningIcon } from "@/components/icons/WarningIcon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Barrier } from "@/components/Barrier";

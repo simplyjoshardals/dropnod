@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckIcon } from "@/components/icons/CheckIcon";
+import { CopyIcon } from "@/components/icons/CopyIcon";
 import { useEffect, useRef, useState } from "react";
 
 type State = "idle" | "copied" | "manual";

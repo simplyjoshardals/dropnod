@@ -1,8 +1,8 @@
 // The vendor adds a rider or swaps the rider. The call, and the turning of its answer into a next step.
 // Swapping kills every earlier rider link, so a saved card carries the NEW rider link in `links.rider`.
 import type { VendorCard } from "@/shared/card";
-import { fieldErrors, riderSchema } from "@/shared/schemas";
 import { type ApiResult, authed } from "./api";
+import { loadSchemas } from "./loadSchemas";
 
 export interface RiderDetails {
   name: string;
@@ -29,7 +29,7 @@ export const RIDER_MESSAGES = {
   changed: "This pass changed. Check the rider named above, then save again.",
 } as const;
 
-type Sent = ReturnType<typeof riderSchema.parse>;
+type Sent = ReturnType<typeof import("@/shared/schemas").riderSchema.parse>;
 
 /** Is the rider we tried to save already on the card? True when an earlier try got through but its reply was lost. */
 const alreadySaved = (card: VendorCard, sent: Sent) =>
@@ -62,6 +62,9 @@ export async function saveRider(
   rider: RiderDetails,
   options: { timeoutMs?: number; fetchImpl?: typeof fetch } = {},
 ): Promise<RiderOutcome> {
+  const rules = await loadSchemas();
+  if (!rules) return { kind: "failed", message: RIDER_MESSAGES.offline };
+  const { fieldErrors, riderSchema } = rules;
   // The same schema the Worker uses: it trims the name and writes the number as 234XXXXXXXXXX.
   const checked = riderSchema.safeParse({ version, riderName: rider.name, riderPhone: rider.phone });
   if (!checked.success) return { kind: "invalid", fields: fieldErrors(checked.error) };

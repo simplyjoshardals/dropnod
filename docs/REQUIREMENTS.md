@@ -98,7 +98,7 @@ This was a quick search, not a market study. Delivery tracking is not new. The c
 
 **Performance**
 - Static pages with a loading skeleton and one small data request, usable on a slow mobile connection.
-- Budget: main content in under 3 seconds on throttled 4G; first-load JavaScript under 150 KB compressed.
+- Budget: main content in under 3 seconds on throttled 4G; first-load JavaScript, compressed, under 180 KB on the pages that make or show a pass and under 150 KB on every other page. `yarn size` checks it (DECISIONS 059).
 - Failed submissions keep what the user typed and offer retry.
 
 **Accessibility and sunlight use**

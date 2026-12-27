@@ -1,16 +1,14 @@
 "use client";
 
-import {
-  ClockClockwiseIcon,
-  ClockIcon,
-  CloudSlashIcon,
-  HourglassIcon,
-  HouseLineIcon,
-  PasswordIcon,
-  SealCheckIcon,
-  WarningIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react/dist/ssr";
+import { ClockClockwiseIcon } from "@/components/icons/ClockClockwiseIcon";
+import { ClockIcon } from "@/components/icons/ClockIcon";
+import { CloudSlashIcon } from "@/components/icons/CloudSlashIcon";
+import { HourglassIcon } from "@/components/icons/HourglassIcon";
+import { HouseLineIcon } from "@/components/icons/HouseLineIcon";
+import { PasswordIcon } from "@/components/icons/PasswordIcon";
+import { SealCheckIcon } from "@/components/icons/SealCheckIcon";
+import { WarningIcon } from "@/components/icons/WarningIcon";
+import { XCircleIcon } from "@/components/icons/XCircleIcon";
 import Link from "next/link";
 import { useLayoutEffect } from "react";
 import { Badge } from "@/components/Badge";

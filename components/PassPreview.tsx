@@ -1,6 +1,6 @@
 "use client";
 
-import { HourglassIcon } from "@phosphor-icons/react/dist/ssr";
+import { HourglassIcon } from "@/components/icons/HourglassIcon";
 import { useState, useSyncExternalStore } from "react";
 import { Field } from "@/components/Field";
 import { readDraftName, saveDraftName } from "@/lib/client/draftName";

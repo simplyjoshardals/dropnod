@@ -2,8 +2,8 @@
 // The calls, and the turning of each reply into a next step. Cancel and no-PIN reuse the outcomes of the vendor's
 // other answers (vendorAnswer.ts); a delete has no card to return, so it has its own.
 import type { VendorCard } from "@/shared/card";
-import { fieldErrors, noPinSchema, versionOnlySchema } from "@/shared/schemas";
 import { type ApiResult, authed } from "./api";
+import { loadSchemas } from "./loadSchemas";
 import { ANSWER_MESSAGES, type AnswerOutcome, answerOutcome } from "./vendorAnswer";
 
 export type DeleteOutcome =
@@ -29,16 +29,20 @@ type Options = { timeoutMs?: number; fetchImpl?: typeof fetch };
 
 /** The vendor cancels the delivery. The customer sees Cancelled and the rider sees DO NOT GO when their pages ask next. */
 export async function cancelDelivery(token: string, version: number, options: Options = {}): Promise<AnswerOutcome> {
-  const checked = versionOnlySchema.safeParse({ version });
-  if (!checked.success) return { kind: "invalid", fields: fieldErrors(checked.error) };
+  const rules = await loadSchemas();
+  if (!rules) return { kind: "failed", message: ANSWER_MESSAGES.offline };
+  const checked = rules.versionOnlySchema.safeParse({ version });
+  if (!checked.success) return { kind: "invalid", fields: rules.fieldErrors(checked.error) };
   const result = await authed<VendorCard>("POST", "/api/card/cancel", token, { ...options, body: checked.data });
   return answerOutcome(result, (card) => card.status === "CANCELLED");
 }
 
 /** The vendor closes the pass as delivered without the PIN. The reason is checked here first, and again by the server. */
 export async function deliverWithoutPin(token: string, version: number, reason: string, options: Options = {}): Promise<AnswerOutcome> {
-  const checked = noPinSchema.safeParse({ version, reason });
-  if (!checked.success) return { kind: "invalid", fields: fieldErrors(checked.error) };
+  const rules = await loadSchemas();
+  if (!rules) return { kind: "failed", message: ANSWER_MESSAGES.offline };
+  const checked = rules.noPinSchema.safeParse({ version, reason });
+  if (!checked.success) return { kind: "invalid", fields: rules.fieldErrors(checked.error) };
   const result = await authed<VendorCard>("POST", "/api/card/delivered-no-pin", token, { ...options, body: checked.data });
   // A retry after a lost reply is told CONFLICT with the card that already holds this answer: that counts as saved.
   return answerOutcome(
@@ -69,7 +73,9 @@ export function deleteOutcome(result: ApiResult<{ deleted?: boolean }>): DeleteO
 
 /** The vendor deletes the pass, in any status. */
 export async function deletePass(token: string, version: number, options: Options = {}): Promise<DeleteOutcome> {
-  const checked = versionOnlySchema.safeParse({ version });
+  const rules = await loadSchemas();
+  if (!rules) return { kind: "failed", message: ANSWER_MESSAGES.offline };
+  const checked = rules.versionOnlySchema.safeParse({ version });
   if (!checked.success) return { kind: "reload" };
   return deleteOutcome(await authed<{ deleted?: boolean }>("DELETE", "/api/card", token, { ...options, body: checked.data }));
 }

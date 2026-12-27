@@ -1,6 +1,6 @@
 "use client";
 
-import { NavigationArrowIcon } from "@phosphor-icons/react/dist/ssr";
+import { NavigationArrowIcon } from "@/components/icons/NavigationArrowIcon";
 import { Fragment, useEffect, useRef } from "react";
 import { Barrier } from "@/components/Barrier";
 import { CodeBlock } from "@/components/CodeBlock";

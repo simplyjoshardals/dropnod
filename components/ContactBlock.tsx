@@ -1,4 +1,5 @@
-import { PhoneIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { PhoneIcon } from "@/components/icons/PhoneIcon";
+import { WhatsappLogoIcon } from "@/components/icons/WhatsappLogoIcon";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/Button";
 import { LinkButton } from "@/components/LinkButton";

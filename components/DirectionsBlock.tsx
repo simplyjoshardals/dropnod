@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckIcon, MapPinIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckIcon } from "@/components/icons/CheckIcon";
+import { MapPinIcon } from "@/components/icons/MapPinIcon";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
@@ -290,7 +291,7 @@ export function DirectionsBlock({
           )}
           <p className="text-ink-soft">
             Your seller and rider will see these directions.{" "}
-            <a href="/privacy/" target="_blank" rel="noopener" className="inline-block py-2 font-bold underline underline-offset-4">
+            <a href="/privacy/" target="_blank" rel="noopener" className="inline-block py-3 font-bold underline underline-offset-4">
               Privacy (opens in a new tab)
             </a>
           </p>

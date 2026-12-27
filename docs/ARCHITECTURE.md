@@ -169,7 +169,7 @@ migrations/           # D1 SQL
 tests/                # Vitest
 docs/                 # these planning documents
 public/               # static files and _headers (CSP line filled in at build)
-scripts/              # build helpers: flatten-prefetch.mjs fixes file names from a Windows build; csp.mjs hashes inline scripts after next build
+scripts/              # build helpers: icons.mjs writes components/icons/ (only the styles used); flatten-prefetch.mjs fixes file names from a Windows build; csp.mjs hashes inline scripts after next build
 wrangler.jsonc        # Pages project and service binding
 ```
 
@@ -194,8 +194,8 @@ Count, by day and with no personal data: cards created, buyer pages opened, buye
 | Server and client components | Pages and static text are server components rendered at build; card screens and forms are client components | Smallest JavaScript |
 | UI state | React state and one `useCard(role)` hook (reads the token from the address, fetches; refetch on focus and actions come with the screens that need them). No global store | Three screens share one shape |
 | Data and caching | Typed `fetch` client with a 10s timeout; no cached card data on the device | Private, and never silently stale |
-| Forms | Native forms with the shared Zod schemas; full `zod` for now, switch to `zod/mini` in T1.4 if the page bundle is too big | No form library needed |
-| UI libraries | `@phosphor-icons/react` only; native `<dialog>`; own components | Distinct look, small bundle |
+| Forms | Native forms with the shared Zod schemas; `zod/mini`, because the full library did not fit the size budget (059) | No form library needed |
+| UI libraries | Phosphor icons only, copied into `components/icons/` (059); native `<dialog>`; own components | Distinct look, small bundle |
 | Fonts | `next/font/local` with files in `app/fonts/` | No Google request, and the build works offline |
 | Tests | Vitest + Testing Library; one Playwright flow with `@axe-core/playwright` | Free and enough |
 
@@ -203,13 +203,15 @@ Install with Yarn 4 (`nodeLinker: node-modules`). Next.js 16 and Tailwind 4. Sta
 
 **Prefetch file names:** on Windows, Next.js 16 writes a page's prefetch files into folders, while the browser asks for dotted names, so they were 404s on the live site ([vercel/next.js#92339](https://github.com/vercel/next.js/issues/92339)). `yarn build` runs `scripts/flatten-prefetch.mjs` to rename them. Remove it when Next.js fixes the export.
 
+**Weight (059):** first-load JavaScript is budgeted and checked by `yarn size` after `yarn build`. Import rules from `zod/mini` only, icons from `components/icons/` (add one in `scripts/icons.mjs`, then run `node scripts/icons.mjs`), and reach `shared/schemas` from the seller's pass through `lib/client/loadSchemas.ts`. A static import of the schemas there puts the library back in the first load.
+
 **CSP:** a static export contains inline scripts and cannot use per-request nonces. `yarn build` runs `next build` and then `scripts/csp.mjs`, which hashes every inline script in `out/**/*.html` and fills the `Content-Security-Policy` line in `out/_headers`. It is a real header, not a `<meta>` tag, because a meta tag ignores `frame-ancestors`. One policy applies to `/*` (the union of all page hashes), because the 404 page is served on any unknown URL. The policy is `default-src 'none'`, scripts from `'self'` plus hashes only, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'none'`. `style-src-attr 'unsafe-inline'` is allowed only because the Barrier sets its angle in a style attribute. When a later slice needs a third-party host (map tiles), add it to `buildCsp` in `scripts/csp.mjs`. Other headers (`Referrer-Policy: no-referrer`, `nosniff`, `Permissions-Policy` allowing geolocation, `X-Robots-Tag: noindex` on `/c/*`, `/v/*`, `/r/*`, long cache on `/_next/static/*`) live in `public/_headers`. Pages Functions and the Worker do not get `_headers`; the Worker sets `no-store` itself. If a page change adds a new kind of inline script, the build picks it up automatically; a CSP error in the console after deploy means the build was skipped (use `yarn deploy:site`, not a bare `next build`).
 
 **Browser storage keys (convenience only):** `dropnod:vendor` (business name and number, to prefill) and `dropnod:passes` (up to 50 created passes, newest first, each with its private vendor link). Both are read and written through `lib/client/storage.ts`, which never throws. A saved pass is returned only if every field has the right type and its link is `/v/#…`; deleting a pass removes it from the list (044). The logbook asks the server about each saved pass and removes the ones that are `GONE` (045). `sessionStorage` holds one more, `dropnod:draft-name`: the customer's name tried out on `/`, to prefill `/new`. It is removed when a pass is created, never goes in the address, and `lib/client/draftName.ts` never throws (046). The form uses uncontrolled inputs read with `FormData`, and `useSyncExternalStore` for the saved vendor details and the clock, so the static page hydrates without a mismatch.
 
 **Local development:** apply `output: 'export'` only to production builds. In development, run `yarn dev:api` (port 8787) beside `yarn dev`, which rewrites `/api/*` to it. Before a deploy, check the built site with `yarn preview` while `yarn dev:api` runs. Worker code and `functions/` each have their own `tsconfig.json`, and the Cloudflare types (`PagesFunction`, `Fetcher`) are generated by `yarn typecheck` into `worker/worker-configuration.d.ts`. If your editor shows "Cannot find name 'PagesFunction'", run `yarn typecheck` once and restart the TypeScript server.
 
-The forwarded request keeps the visitor's IP in `cf-connecting-ip` (tested on the live site). **Verify:** `zod/mini`, the Phosphor import style for your Next.js version, and that request logs redact the `Authorization` header.
+The forwarded request keeps the visitor's IP in `cf-connecting-ip` (tested on the live site). **Verify:** that request logs redact the `Authorization` header.
 
 **Looking at every screen locally (development only).**
 - `yarn try:status <STATUS>` sets the newest card in your local database to AWAITING_BUYER, CONFIRMED, RESCHEDULE_REQUESTED, DELIVERED or CANCELLED then you reload the page. Switches: `--place` (landmark, gate code, instruction), `--passed` (window in the past, to see "That time has passed"), `--future` (window about a day ahead again), `--note-only` (with RESCHEDULE_REQUESTED: a note and no new time). It sets the fields each status needs together (a delivered card must have a delivery time, for example), and it only touches the local database. `yarn try:card` prints the three links of the card it makes. Remove it when the real buttons exist, if you like.

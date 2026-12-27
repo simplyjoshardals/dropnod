@@ -1,4 +1,7 @@
-import { CloudSlashIcon, HourglassIcon, ProhibitIcon, WifiSlashIcon } from "@phosphor-icons/react/dist/ssr";
+import { CloudSlashIcon } from "@/components/icons/CloudSlashIcon";
+import { HourglassIcon } from "@/components/icons/HourglassIcon";
+import { ProhibitIcon } from "@/components/icons/ProhibitIcon";
+import { WifiSlashIcon } from "@/components/icons/WifiSlashIcon";
 import type { ReactNode } from "react";
 import { Button } from "@/components/Button";
 import type { FailureKind } from "@/lib/client/cardState";

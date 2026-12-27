@@ -1,6 +1,9 @@
 "use client";
 
-import { CheckCircleIcon, TrashIcon, WarningIcon, XCircleIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircleIcon } from "@/components/icons/CheckCircleIcon";
+import { TrashIcon } from "@/components/icons/TrashIcon";
+import { WarningIcon } from "@/components/icons/WarningIcon";
+import { XCircleIcon } from "@/components/icons/XCircleIcon";
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";

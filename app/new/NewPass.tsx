@@ -1,6 +1,7 @@
 "use client";
 
-import { SecurityCameraIcon, TicketIcon } from "@phosphor-icons/react/dist/ssr";
+import { SecurityCameraIcon } from "@/components/icons/SecurityCameraIcon";
+import { TicketIcon } from "@/components/icons/TicketIcon";
 import Link from "next/link";
 import { type SubmitEvent, type SyntheticEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/Button";
@@ -221,7 +222,9 @@ export function NewPass() {
     <main className="mx-auto w-full max-w-[440px] px-[20px] pt-6 pb-12">
       <p className="flex items-center gap-2 font-bold">
         <SecurityCameraIcon aria-hidden="true" weight="bold" size={26} />
-        <Link href="/">DropNod</Link>
+        <Link href="/" className="-my-3 flex min-h-12 items-center">
+          DropNod
+        </Link>
       </p>
 
       {/* Once the pass exists, the share panel's green box is the heading. */}
@@ -363,7 +366,7 @@ export function NewPass() {
               <p className="text-ink-soft">
                 Pass details are deleted 3 days after the delivery time.{" "}
                 {/* A new tab, so nothing typed here is lost. */}
-                <a href="/privacy/" target="_blank" rel="noopener" className="inline-block py-2 font-bold underline underline-offset-4">
+                <a href="/privacy/" target="_blank" rel="noopener" className="inline-block py-3 font-bold underline underline-offset-4">
                   Privacy (opens in a new tab)
                 </a>
               </p>

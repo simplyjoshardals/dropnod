@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { ZodType } from "zod";
+import type { ZodMiniType } from "zod/mini";
 import { fieldErrors } from "../../shared/schemas";
 import { apiError } from "./errors";
 
@@ -11,7 +11,7 @@ export const MAX_BODY_BYTES = 4096;
  */
 export async function readBody<T>(
   c: Context<{ Bindings: Env }>,
-  schema: ZodType<T>,
+  schema: ZodMiniType<T>,
 ): Promise<{ data: T } | { response: Response }> {
   const tooLarge = () => ({ response: apiError(c, "INVALID_INPUT", { fields: { _: "Request is too large." } }) });
   const declared = Number(c.req.header("content-length") ?? 0);

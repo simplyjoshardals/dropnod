@@ -1,6 +1,7 @@
 "use client";
 
-import { BellSlashIcon, CheckCircleIcon } from "@phosphor-icons/react/dist/ssr";
+import { BellSlashIcon } from "@/components/icons/BellSlashIcon";
+import { CheckCircleIcon } from "@/components/icons/CheckCircleIcon";
 import { useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/Notice";
 import type { WithdrawOutcome } from "@/lib/client/contact";
@@ -63,7 +64,7 @@ export function ContactOptOut({
             onClick={stop}
             disabled={sending}
             aria-busy={sending}
-            className="flex min-h-11 w-fit items-center gap-2 font-bold underline underline-offset-4 disabled:cursor-wait"
+            className="flex min-h-12 w-fit items-center gap-2 font-bold underline underline-offset-4 disabled:cursor-wait"
           >
             <BellSlashIcon aria-hidden="true" weight="bold" size={22} className="shrink-0" />
             {sending ? "Removing…" : "Stop contacting me"}

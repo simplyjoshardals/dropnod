@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarBlankIcon, WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { CalendarBlankIcon } from "@/components/icons/CalendarBlankIcon";
+import { WarningIcon } from "@/components/icons/WarningIcon";
 import { useId, type MouseEvent } from "react";
 
 /**

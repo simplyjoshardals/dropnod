@@ -1,6 +1,6 @@
 "use client";
 
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { WarningIcon } from "@/components/icons/WarningIcon";
 import { useId } from "react";
 
 export interface Choice {

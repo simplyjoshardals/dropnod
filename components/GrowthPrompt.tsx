@@ -12,7 +12,7 @@ export function GrowthPrompt({ status }: { status: Status }) {
   return (
     <aside className="mt-6 px-[20px]">
       <p>You sell too?</p>
-      <a href="/new/" target="_blank" rel="noopener" onClick={countGrowthClick} className="inline-block py-2 font-bold underline underline-offset-4">
+      <a href="/new/" target="_blank" rel="noopener" onClick={countGrowthClick} className="inline-block py-3 font-bold underline underline-offset-4">
         Make your own delivery pass, free <span className="inline-block font-normal text-ink-soft">(opens in a new tab)</span>
       </a>
     </aside>

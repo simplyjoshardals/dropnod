@@ -1,6 +1,8 @@
 "use client";
 
-import { BookmarkSimpleIcon, MotorcycleIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { BookmarkSimpleIcon } from "@/components/icons/BookmarkSimpleIcon";
+import { MotorcycleIcon } from "@/components/icons/MotorcycleIcon";
+import { WhatsappLogoIcon } from "@/components/icons/WhatsappLogoIcon";
 import { useId } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { Fold } from "@/components/Fold";

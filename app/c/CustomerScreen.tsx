@@ -1,6 +1,6 @@
 "use client";
 
-import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
+import { SecurityCameraIcon } from "@/components/icons/SecurityCameraIcon";
 import { CardMessage } from "@/components/CardMessage";
 import { CustomerPass, PassSkeleton } from "@/components/CustomerPass";
 import { GrowthPrompt } from "@/components/GrowthPrompt";

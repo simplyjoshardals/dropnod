@@ -1,4 +1,4 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { WarningIcon } from "@/components/icons/WarningIcon";
 import type { ReactNode } from "react";
 
 const tones = {

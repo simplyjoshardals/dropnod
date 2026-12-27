@@ -1,6 +1,6 @@
 "use client";
 
-import { SecurityCameraIcon } from "@phosphor-icons/react/dist/ssr";
+import { SecurityCameraIcon } from "@/components/icons/SecurityCameraIcon";
 import { useEffect, useRef, useState } from "react";
 import { CardMessage } from "@/components/CardMessage";
 import { ContactOptOut } from "@/components/ContactOptOut";
@@ -10,6 +10,7 @@ import { StaleBar } from "@/components/StaleBar";
 import { VendorPass, VendorSkeleton } from "@/components/VendorPass";
 import { withdrawContact } from "@/lib/client/contact";
 import { saveRider } from "@/lib/client/rider";
+import { loadSchemas } from "@/lib/client/loadSchemas";
 import { removePass } from "@/lib/client/storage";
 import { approveNewTime, declineNewTime, moveTime } from "@/lib/client/vendorAnswer";
 import { cancelDelivery, deletePass, deliverWithoutPin } from "@/lib/client/vendorClose";
@@ -40,14 +41,14 @@ export function VendorScreen() {
 
   return (
     <main ref={main} tabIndex={-1} style={{ outline: "none" }} className="mx-auto w-full max-w-[440px] px-[20px] pb-10 pt-6">
-      <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+      <div className="mb-3 flex min-h-12 flex-wrap items-center justify-between gap-x-4">
         <p className="flex items-center gap-2 font-bold">
           <SecurityCameraIcon aria-hidden="true" weight="bold" size={26} />
           DropNod
         </p>
         {hash !== undefined && !logbook && (
           // A bare "#" changes the view without loading the page again, so it also works on a poor network.
-          <a href="#" className="flex min-h-11 items-center font-bold underline underline-offset-4">
+          <a href="#" className="flex min-h-12 items-center font-bold underline underline-offset-4">
             All deliveries
           </a>
         )}
@@ -65,6 +66,11 @@ function Pass() {
   const { state, retry, replace, token, stale, checking, checkAgain, refreshed } = useCard<VendorCard>("v", { refreshOnReturn: true });
   // Once the vendor has deleted the pass, this page says so, whatever the pass reads like from the server afterwards.
   const [deleted, setDeleted] = useState(false);
+  // Fetch what saving needs once the pass is showing, so it is there before the first tap, also on a poor network.
+  const ready = state.kind === "ready";
+  useEffect(() => {
+    if (ready) void loadSchemas();
+  }, [ready]);
 
   return (
     <>

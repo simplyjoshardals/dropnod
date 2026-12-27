@@ -1,4 +1,5 @@
-import { SecurityCameraIcon, TicketIcon } from "@phosphor-icons/react/dist/ssr";
+import { SecurityCameraIcon } from "@/components/icons/SecurityCameraIcon";
+import { TicketIcon } from "@/components/icons/TicketIcon";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/Button";

@@ -1,6 +1,9 @@
 "use client";
 
-import { ArrowDownIcon, ClockClockwiseIcon, HouseLineIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDownIcon } from "@/components/icons/ArrowDownIcon";
+import { ClockClockwiseIcon } from "@/components/icons/ClockClockwiseIcon";
+import { HouseLineIcon } from "@/components/icons/HouseLineIcon";
+import { WhatsappLogoIcon } from "@/components/icons/WhatsappLogoIcon";
 import { useEffect, useRef, useState } from "react";
 import { Barrier } from "@/components/Barrier";
 import { Button } from "@/components/Button";
@@ -50,6 +53,11 @@ export function CustomerPass({
   // moves focus to the new heading and feeds the screen-reader announcement.
   const [formOpen, setFormOpen] = useState(false);
   const [justAsked, setJustAsked] = useState(false);
+  const [backedOut, setBackedOut] = useState(false); // so focus returns to “I need a new time”
+  const openForm = () => {
+    setBackedOut(false);
+    setFormOpen(true);
+  };
   const heading1 = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (justAsked) heading1.current?.focus();
@@ -146,7 +154,7 @@ export function CustomerPass({
         <p className={`${showWhen ? "mt-2 text-ink-soft" : "mt-3 text-lead"} break-words`}>{sub}</p>
         {/* Smaller than a full button, so the PIN below stays close to the top of a small screen. */}
         {confirmed && !passed && !hasDirections(card) && (
-          <button type="button" onClick={goToDirections} className="mt-2 flex min-h-11 items-center gap-2 rounded-control border-2 border-ink px-[12px] py-0.5 text-left font-bold leading-tight">
+          <button type="button" onClick={goToDirections} className="mt-2 flex min-h-12 items-center gap-2 rounded-control border-2 border-ink px-[12px] py-0.5 text-left font-bold leading-tight">
             <ArrowDownIcon aria-hidden="true" weight="bold" size={22} className="shrink-0" />
             Next: tell the rider where to stop
           </button>
@@ -177,7 +185,7 @@ export function CustomerPass({
           <Button icon={<HouseLineIcon aria-hidden="true" weight="bold" size={26} />} onClick={tapYes} disabled={sending} aria-busy={sending}>
             {sending ? "Confirming…" : "Yes, I can receive it"}
           </Button>
-          <Button variant="secondary" icon={<ClockClockwiseIcon aria-hidden="true" weight="bold" size={26} />} onClick={() => setFormOpen(true)} disabled={sending}>
+          <Button variant="secondary" icon={<ClockClockwiseIcon aria-hidden="true" weight="bold" size={26} />} onClick={openForm} autoFocus={backedOut} onBlur={() => setBackedOut(false)} disabled={sending}>
             I need a new time
           </Button>
         </PassBlock>
@@ -212,7 +220,7 @@ export function CustomerPass({
       {/* Under the directions, not over them: a confirmed customer's next job is the PIN and the rider's stop. */}
       {confirmed && canAsk && !showForm && (
         <PassBlock>
-          <Button variant="secondary" icon={<ClockClockwiseIcon aria-hidden="true" weight="bold" size={26} />} onClick={() => setFormOpen(true)}>
+          <Button variant="secondary" icon={<ClockClockwiseIcon aria-hidden="true" weight="bold" size={26} />} onClick={openForm} autoFocus={backedOut} onBlur={() => setBackedOut(false)}>
             I need a new time
           </Button>
         </PassBlock>
@@ -228,7 +236,10 @@ export function CustomerPass({
             setJustAsked(true);
           }}
           onReload={onReload}
-          onClose={() => setFormOpen(false)}
+          onClose={() => {
+            setBackedOut(true);
+            setFormOpen(false);
+          }}
         />
       )}
 

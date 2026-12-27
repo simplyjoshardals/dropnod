@@ -1,6 +1,8 @@
 "use client";
 
-import { CheckIcon, WarningIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckIcon } from "@/components/icons/CheckIcon";
+import { WarningIcon } from "@/components/icons/WarningIcon";
+import { WhatsappLogoIcon } from "@/components/icons/WhatsappLogoIcon";
 import { type SubmitEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { ContactBlock } from "@/components/ContactBlock";
@@ -44,6 +46,7 @@ export function RiderBlock({
   onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [backedOut, setBackedOut] = useState(false); // so focus returns to the button that opened the form
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -72,6 +75,7 @@ export function RiderBlock({
     setErrors({});
     setMessage(null);
     setJustSaved(false);
+    setBackedOut(false);
     setEditing(true);
   }
 
@@ -146,7 +150,7 @@ export function RiderBlock({
         </PassBlock>
       ) : null;
     const change = (
-      <Button type="button" variant="secondary" onClick={open}>
+      <Button type="button" variant="secondary" onClick={open} autoFocus={backedOut} onBlur={() => setBackedOut(false)}>
         {rider ? "Change rider" : "Add rider"}
       </Button>
     );
@@ -189,7 +193,10 @@ export function RiderBlock({
         <Button type="submit" disabled={sending} aria-busy={sending}>
           {sending ? "Saving…" : rider ? `Replace ${who}` : "Save rider"}
         </Button>
-        <Button type="button" variant="secondary" onClick={() => setEditing(false)} disabled={sending}>
+        <Button type="button" variant="secondary" onClick={() => {
+            setBackedOut(true);
+            setEditing(false);
+          }} disabled={sending}>
           {rider ? `Keep ${who}` : "Cancel"}
         </Button>
       </form>

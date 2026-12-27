@@ -4,8 +4,8 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 
 /**
  * A native modal `<dialog>`, for cancel and delete only. It is drawn by the parent only while it is open: it opens
- * when it appears and closes when it goes. The browser keeps focus inside, closes it on Esc and puts focus back on
- * the button that opened it. Focus starts on the element marked `data-autofocus` (the safe choice, or the box to
+ * when it appears and closes when it goes. The browser keeps focus inside and closes it on Esc. When it goes, focus returns to
+ * the button that opened it (the browser does not do that for a dialog that is removed). Focus starts on the element marked `data-autofocus` (the safe choice, or the box to
  * type in), otherwise on the first control. `onClose` is asked for on Esc and on a tap outside, and never while
  * `busy`, so a send that is under way cannot be walked away from.
  */
@@ -26,10 +26,12 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    const opener = document.activeElement;
     if (!dialog.open) dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => {
       if (dialog.open) dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, []);
 

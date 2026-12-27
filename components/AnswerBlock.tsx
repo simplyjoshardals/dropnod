@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckIcon } from "@/components/icons/CheckIcon";
+import { WhatsappLogoIcon } from "@/components/icons/WhatsappLogoIcon";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { LinkButton } from "@/components/LinkButton";
@@ -37,6 +38,7 @@ export interface AnswerWiring {
  */
 export function AnswerBlock({ card, answers, onFollow, onOpen, onReload }: { card: VendorCard } & AnswerWiring) {
   const [moving, setMoving] = useState(false);
+  const [backedOut, setBackedOut] = useState(false); // so focus returns to the button that opened the form
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const request = card.status === "RESCHEDULE_REQUESTED" ? card.reschedule : null;
@@ -96,8 +98,11 @@ export function AnswerBlock({ card, answers, onFollow, onOpen, onReload }: { car
               onClick={() => {
                 onOpen();
                 setMessage(null);
+                setBackedOut(false);
                 setMoving(true);
               }}
+              autoFocus={backedOut}
+              onBlur={() => setBackedOut(false)}
               disabled={busy !== null}
             >
               Set another time
@@ -118,7 +123,10 @@ export function AnswerBlock({ card, answers, onFollow, onOpen, onReload }: { car
             onFollow(kind, next);
           }}
           onReload={onReload}
-          onClose={() => setMoving(false)}
+          onClose={() => {
+            setBackedOut(true);
+            setMoving(false);
+          }}
         />
       )}
     </>
@@ -141,6 +149,7 @@ export function ChangeTimeBlock({
   children,
 }: { card: VendorCard; children: (change: ReactNode) => ReactNode } & AnswerWiring) {
   const [editing, setEditing] = useState(false);
+  const [backedOut, setBackedOut] = useState(false); // so focus returns to “Change time”
   if (!editing) {
     return children(
       <Button
@@ -148,8 +157,11 @@ export function ChangeTimeBlock({
         variant="secondary"
         onClick={() => {
           onOpen();
+          setBackedOut(false);
           setEditing(true);
         }}
+        autoFocus={backedOut}
+        onBlur={() => setBackedOut(false)}
       >
         Change time
       </Button>,
@@ -166,7 +178,10 @@ export function ChangeTimeBlock({
           onFollow(kind, next);
         }}
         onReload={onReload}
-        onClose={() => setEditing(false)}
+        onClose={() => {
+          setBackedOut(true);
+          setEditing(false);
+        }}
       />
     </>
   );

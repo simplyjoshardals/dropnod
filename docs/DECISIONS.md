@@ -74,6 +74,7 @@
 | 056 | The guides: very plain words, nothing invented | Accepted |
 | 057 | Network states on an open pass | Accepted |
 | 058 | Rate limits: what is limited, by what, and what happens when the limiter fails | Accepted |
+| 059 | Keeping first-load JavaScript small | Accepted |
 
 ---
 
@@ -947,3 +948,21 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **Consequences.** This slows a simple script. It does not stop a determined one. The exact limit on PIN guessing is still the 5-try lock in D1. If abuse appears, add Turnstile to pass creation. Cloudflare advises against IP keys because people share them; here there is no account to key on.
 
 **Rejected.** Counting calls in D1: it costs a database write on every request from the free daily allowance, and means storing something made from IP addresses.
+
+---
+
+### 059. Keeping first-load JavaScript small
+**Status:** Accepted (T7.3). **Where:** `scripts/size.mjs`, `shared/schemas.ts`, `lib/client/loadSchemas.ts`, `components/icons/`, `scripts/icons.mjs`, `tests/imports.test.ts`.
+
+**Context.** The budget was under 150 KB of first-load JavaScript, compressed. The seller, customer, rider and new-pass pages were over it. Next.js and React alone are most of the budget.
+
+**Decision.**
+- **`zod/mini`, not `zod`.** Same rules, same messages and the same fields for every input. One difference: where no message was written, the reply says "Invalid input" instead of zod's longer sentence. Only a hand-made request can reach those.
+- **The app's own copies of the icons,** with only the styles it draws. `scripts/icons.mjs` writes them from Phosphor, and a test checks each one draws exactly what Phosphor draws.
+- **On the seller's pass, the input rules load after the pass is shown,** because only saving needs them. It is the same download, later. If it fails, nothing is sent and the screen says the network is poor.
+
+**Measured on the live site (25 December 2026), after these changes.** Home 141 KB, new pass 169, seller 165, customer 172, rider 166. Cloudflare sends Brotli at about level 4. On a simulated slow 4G phone the pass pages showed their content in 2.6 seconds, inside the 3-second budget, which is unchanged.
+
+**The budget changed** to 180 KB for making a pass and the three pass pages, and stays 150 KB for every other page. The home page, with very little of the app's own code, is already about 141 KB, mostly Next.js and React, so 150 on a pass page would mean cutting most of the app or dropping the framework. `yarn size` (`scripts/size.mjs`) fails when a page is over.
+
+**Rejected.** Keeping 150 everywhere (a check that always fails is ignored), and deferring more code (the same download later, with more ways to fail on a poor network).

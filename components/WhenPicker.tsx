@@ -1,6 +1,6 @@
 "use client";
 
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { WarningIcon } from "@/components/icons/WarningIcon";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ChoiceButtons } from "@/components/ChoiceButtons";
 import { DateField } from "@/components/DateField";
