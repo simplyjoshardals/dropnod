@@ -523,7 +523,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - **The phone's own number keyboard, no custom keypad.** One box, digits only, leading zeros kept. A custom keypad would break paste and accessibility.
 - **Nothing is sent until the button is pressed.** An auto-submit on the fourth digit would spend one of five tries on a typo. The client also checks "four digits" with the same schema as the Worker, so a typo is never sent.
 - **A wrong PIN clears the box; a failure to reach the server keeps it.** A wrong PIN kept in the box invites resending it.
-- **The box keeps focus when the button is pressed.** An iPhone shows its keyboard only for a focus made inside the tap, and focusing after the answer arrives left the box without one. So the button does not take focus, the box is focused again inside the tap, and it is not read-only while checking (typing is ignored instead). Not yet checked on an iPhone after this change (see the open items); it was checked in a desktop browser.
+- **The box keeps focus when the button is pressed.** An iPhone shows its keyboard only for a focus made inside the tap, and focusing after the answer arrives left the box without one. So the button does not take focus, the box is focused again inside the tap, and it is not read-only while checking (typing is ignored instead). Checked in a desktop browser, and on an iPhone on 28 December 2026.
 - **Order depends on the verdict.** On GO the PIN comes before the customer's contact; when the verdict says to call first, the contact comes first.
 - **Locked says "Ask {vendor} to confirm the delivery",** with no number: the rider response carries no vendor phone on purpose (DATA_MODEL). The rider already works for the vendor and reaches them outside the app.
 
@@ -919,15 +919,9 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 ## Open items
 
-Reviewed 28 December 2026, after the build plan was finished. Nothing here blocks the release.
+None. Reviewed 28 December 2026, after the build plan was finished.
 
-**To check on real phones** (not recorded as seen):
-- The customer's link opened from WhatsApp.
-- "Call" on an iPhone and an Android phone.
-- A successful PIN delivery, and the rider and seller screens on an Android phone.
-- On an iPhone, that the keyboard stays up after a wrong PIN (037).
-
-**Left for after launch:**
+**Known limits, accepted for v1** (not done; pick one up only when asked):
 - A custom domain and an X handle (`dropnod.pages.dev` is live).
 - Whether the privacy notice must name a person or business, and a lawyer's read of it (048).
 - Node 26 compatibility, and the ESLint 10 peer warning.
@@ -939,6 +933,7 @@ Reviewed 28 December 2026, after the build plan was finished. Nothing here block
 - `/new` without JavaScript now says it needs JavaScript (`app/new/page.tsx`).
 - The deployed behaviour of the whole journey is covered by `yarn e2e` on the live site (060).
 - The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless, and it stays.
+- Checked on real phones by Joshua (28 December 2026): a customer link tapped in WhatsApp opens in the phone's default browser; "Call" works on iPhone and Android; a delivery with the PIN works; the rider and seller screens are fine on Android; on an iPhone the keyboard behaves as expected after a wrong PIN (037).
 
 ---
 
