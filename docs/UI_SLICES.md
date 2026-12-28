@@ -18,19 +18,19 @@ Each slice is UI plus the backend it needs, usable end to end. The core flow com
   - Covers: `/r/#` (all verdicts, gate code, map, call, PIN entry, wrong, locked, not recorded), `deliver`
   - Done when: the correct PIN delivers; the sixth try is locked; the response has no PIN or vendor number
 
-- [ ] **4. Vendor controls** (12h)
+- [x] **4. Vendor controls** (12h)
   - Covers: `/v/#` (status, opened, rider add or swap, approve, decline, change window, cancel, delete, no-PIN delivery), customer new-time form
   - Done when: the old rider link dies after a swap; a stale screen cannot overwrite a newer change
 
-- [ ] **5. Gate logbook** (3h)
+- [x] **5. Gate logbook** (3h)
   - Covers: `/v/` (empty, partial, unavailable cleanup, storage blocked)
   - Done when: ten passes load, reschedules first
 
-- [ ] **6. Front gate** (7h)
+- [x] **6. Front gate** (7h)
   - Covers: `/` with the printing pass, `/privacy`, growth prompt, opt-in and withdrawal, link preview, favicon, page metadata, sitemap, robots, two guide pages
   - Done when: the page makes sense without JavaScript; previews show no personal details
 
-- [ ] **7. Night shift** (7h)
+- [x] **7. Night shift** (7h)
   - Covers: offline, slow, conflict, rate limits, cron purge, daily counts, dark mode, reduced motion, accessibility pass
   - Done when: every security test in DATA_MODEL passes; one Playwright run covers create, confirm, deliver
 

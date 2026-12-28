@@ -50,3 +50,7 @@ worker/worker-configuration.d.ts
 repomix-*
 *.zip
 *.patch
+
+# end-to-end test output
+/test-results/
+/playwright-report/

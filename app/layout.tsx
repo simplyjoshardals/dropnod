@@ -25,6 +25,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "DropNod",
   description: SITE_DESCRIPTION,
+  // Proves to Google Search Console that the site is ours. Public, and it must stay: Google checks it again later.
+  verification: { google: "ALZDGDk04I4lwp05i-vyzoPomGvw_gNkJlKahVrXFPs" },
   ...preview(HOME_PREVIEW_TITLE, HOME_PREVIEW_LINE),
 };
 

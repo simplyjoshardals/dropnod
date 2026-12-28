@@ -18,6 +18,8 @@
     "try:card": "node scripts/try-card.mjs",
     "try:status": "node scripts/set-status.mjs",
     "seed:links": "node --no-warnings scripts/seed-links.mjs",
+    "check:security": "node scripts/security-check.mjs",
+    "e2e": "node scripts/e2e.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -29,6 +31,8 @@
     "zod": "^4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

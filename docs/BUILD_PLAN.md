@@ -25,6 +25,8 @@
 
 ## Definition of done (every slice)
 
+A list to repeat for each new slice, so its boxes stay empty.
+
 - [ ] Works on the deployed site on a real phone, opened from WhatsApp
 - [ ] `yarn test`, `yarn typecheck` and `yarn lint` pass
 - [ ] Loading, empty, error and success states handled
@@ -223,11 +225,11 @@ Required before you publish.
   - Build: Axe checks, keyboard, screen reader pass, bundle size
   - Done when: No serious axe errors; first-load JavaScript within budget (`yarn size`, DECISIONS 059)
   - Depends on: T6.1
-- [ ] **T7.4 End-to-end and release** (3h)
+- [x] **T7.4 End-to-end and release** (3h)
   - Build: One Playwright flow, DATA_MODEL security list, production secret, remote migrations
   - Done when: Every security case passes on the deployed site
   - Depends on: T7.1, T7.2, T7.3
-- [ ] **T7.5 Tell search engines** (1h)
+- [x] **T7.5 Tell search engines** (1h)
   - Build: Verify the site in Google Search Console and Bing Webmaster Tools, submit the sitemap
   - Done when: Sitemap accepted and the home page requested for indexing
   - Depends on: T7.4

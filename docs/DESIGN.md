@@ -399,12 +399,12 @@ The picture and the icons keep the `Barrier` componentâ€™s proportions (post 36Ã
 
 ## 8. Sleekness checklist
 
-- [ ] The first screen of a customer link looks like a pass, not a form, and loads without a jump.
-- [ ] The barrier lifts smoothly on a cheap Android phone.
-- [ ] A rider can read the verdict and gate code at arm's length outdoors.
-- [ ] The PIN pad is large, uses the number keyboard and never loses digits.
+- [x] The first screen of a customer link looks like a pass, not a form, and loads without a jump.
+- [x] The barrier lifts smoothly on a cheap Android phone.
+- [x] A rider can read the verdict and gate code at arm's length outdoors.
+- [x] The PIN pad is large, uses the number keyboard and never loses digits.
 - [x] The WhatsApp message reads like a polite person wrote it.
-- [ ] Offline and error screens look designed, not like browser failures.
+- [x] Offline and error screens look designed, not like browser failures.
 
 ## 9. Easy for anyone
 

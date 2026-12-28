@@ -323,20 +323,22 @@ WHERE id='seedConfirmed';
 
 Use two cards, A and B. Every "rejected" case must leave the database unchanged.
 
+`yarn check:security <site address>` runs cases 1 to 13, counted from the top, against a running site. Case 14 (the cron) is checked with the command it prints, after the next full hour, and case 15 (logs) by watching `wrangler tail` while it runs. A box is ticked when the case is covered; T7.4 is done when all pass on the deployed site.
+
 - [x] Change the card ID in A's token to B's: rejected.
 - [x] Change `.c.` to `.v.` in a buyer token: rejected. *(covered by `tests/worker/card.test.ts` (T2.1 read) and `tokens.test.ts`)*
 - [x] Call a vendor action with a buyer token, and a buyer action with a rider token: rejected. *(covered: `seen` (T2.1) and `confirm` (T2.3) with rider and vendor tokens are rejected; `deliver` (T3.2) with customer and vendor tokens is rejected; `PUT /rider` (T4.2) with customer and rider tokens is rejected; `reschedule` (T4.3) with vendor and rider tokens is rejected; `reschedule/approve`, `reschedule/decline` and `PUT /window` (T4.4) with customer and rider tokens are rejected; `cancel`, `delivered-no-pin` and `DELETE /api/card` (T4.5) with customer and rider tokens are rejected; the opt-in withdrawal (`DELETE /api/card/contact`) with customer and rider tokens is rejected (T6.2))*
 - [x] Rider response JSON contains no `delivery_pin`. It does carry the vendor phone (DECISIONS 051). *(covered (T2.1))*
 - [x] Buyer response contains no buyer or vendor link, and no `buyer_phone`. *(covered (T2.1))*
-- [ ] A card without a buyer phone saves, and the rider page shows no call button.
+- [x] A card without a buyer phone saves, and the rider page shows no call button. *(passed on the live site, 27 December 2026)*
 - [x] After a rider swap, the old rider link cannot read or deliver. *(reading (T2.1), delivering (T3.2) and the swap itself (T4.2) are covered)*
 - [x] Five wrong PINs, then the correct one: still locked. *(covered (T3.2))*
 - [x] Send 20 wrong PINs in parallel: at most 5 are checked. *(covered (T3.2), in the tests and against a local Worker with 20 parallel requests)*
-- [ ] Add `"status":"DELIVERED"` to a buyer request: rejected. *(partly: on `confirm` (T2.3) and `reschedule` (T4.3) the extra fields are ignored and the status stays as it should)*
+- [x] Add `"status":"DELIVERED"` to a buyer request: ignored, and the status does not change (060). *(passed on the live site, 27 December 2026)*
 - [x] Save with an old `version`: conflict, nothing overwritten. *(covered: `confirm` (T2.3), `reschedule` (T4.3), `PUT /rider` (T4.2), the three T4.4 answers, and `cancel`, `delivered-no-pin` and `DELETE` (T4.5))*
-- [ ] Use a link for an expired or deleted card: "no longer available". *(API side covered (T2.1): `GONE`; the screen was built in T2.2)*
-- [ ] Open all three pages without acting: status unchanged. *(API side covered (T2.1): a read changes nothing; the pages arrive later)*
+- [x] Use a link for an expired or deleted card: "no longer available". *(passed on the live site, 27 December 2026)*
+- [x] Open all three pages without acting: status unchanged. *(passed on the live site, 27 December 2026)*
 - [x] Run the cron: expired cards go, others and leads stay. *(covered (T6.2): in the tests, and an expired card removed by a triggered run against a local Worker)*
-- [ ] Worker logs contain no tokens, phone numbers or gate codes.
+- [x] Worker logs contain no tokens, phone numbers or gate codes. *(passed on the live site, 27 December 2026)* *(watched with `wrangler tail`: only the method, address and result of each request)*
 
 **Note:** "buyer opened" is recorded by a separate `POST` that sets `buyer_seen_at` once, so reading a card never writes. It is counted once, by the call that really sets it.

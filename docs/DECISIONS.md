@@ -864,6 +864,12 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - The home title is "DropNod | Free delivery pass for online sellers", so a search result says what it is.
 - Structured data says only fixed, true things: a free web app. No ratings or counts, so no rich search result is expected.
 
+**Telling them about the site (T7.5).**
+- Google Search Console uses a **URL prefix** property for `https://dropnod.pages.dev/`. A domain property needs DNS records, which are not ours to set on `pages.dev`.
+- Ownership is proved by a meta tag, set in `app/layout.tsx`. It is public, not a secret, and it stays: Google checks it again later. The HTML file method was not used, because Cloudflare Pages redirects `.html` addresses.
+- Bing Webmaster Tools imports the property from Search Console, so it needs no tag of its own.
+- A later domain needs a new property and a new tag, beside the change to `SITE_URL`.
+
 ### 056. The guides: very plain words, nothing invented
 
 **Decision (T6.5).**
@@ -913,13 +919,26 @@ The greeting is chosen when the pass is created. Names are first names only. The
 
 ## Open items
 
-- Confirm a domain and an X handle (`dropnod.pages.dev` is live).
-- Node 26 compatibility, and the ESLint 10 peer warning.
+Reviewed 28 December 2026, after the build plan was finished. Nothing here blocks the release.
+
+**To check on real phones** (not recorded as seen):
+- The customer's link opened from WhatsApp.
+- "Call" on an iPhone and an Android phone.
+- A successful PIN delivery, and the rider and seller screens on an Android phone.
+- On an iPhone, that the keyboard stays up after a wrong PIN (037).
+
+**Left for after launch:**
+- A custom domain and an X handle (`dropnod.pages.dev` is live).
 - Whether the privacy notice must name a person or business, and a lawyer's read of it (048).
-- `/new` without JavaScript shows a form that cannot be sent, with no message saying why (046).
-- DATA_MODEL.md §7 checklist items that need later endpoints (deliver, confirm, conflict, log check).
-- Not yet verified on devices: the customer pass opened from WhatsApp, `tel:` on iPhone and Android, and the deployed behaviour of T1.3 to T2.3. T2.4 (directions and GPS) was checked on the deployed site on an iPhone and an Android phone, not from inside WhatsApp. T3.1 (the rider pass) was checked on the deployed site on an iPhone and an Android phone: the gate code is on the first screen and "Open map" opens Google Maps. The rider link was opened from WhatsApp on an iPhone (seen during the T3.3 check). T4.1 (the vendor pass) was checked in a browser against a local site: every state, the customer's WhatsApp message from "Send to customer", and the rider screen after its header was shared with the vendor pass. It has not been checked on the deployed site or an Android phone. The pass number on every screen is the first four characters of the card id (`serialize.ts`), so it can contain `_` and `-` and look-alike characters (0 and O, 1 and l and I), although people are meant to read it out. It is display only, so it could be made from a clearer alphabet with no migration; this is a contract change and has not been decided. T3.2 (deliver) and T3.3 (PIN entry) were checked on the deployed site on an iPhone: a wrong PIN with the tries left, the locked state, and "not yet recorded" in airplane mode. A successful delivery was not seen on a phone, and neither was an Android phone. Whether the phone keyboard now stays up after a wrong PIN on an iPhone (037) is not yet checked. The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless; the test that tampers with a signature now changes the first character.
-- Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works. Not fixed yet.
+- Node 26 compatibility, and the ESLint 10 peer warning.
+- Social-button blocklists (Fanboy's Social) hide links that start `https://wa.me/?text=`, so with such a blocker "Send to customer" and "Send to rider" disappear when no number was given. "Show or copy the links" still works.
+- The pass number is the first four characters of the card id (`serialize.ts`), so it can hold look-alike characters (0 and O, 1, l and I), although people are meant to read it out. A clearer alphabet needs no migration, but it changes the contract.
+
+**Closed:**
+- Every DATA_MODEL §7 case passed on the live site (060).
+- `/new` without JavaScript now says it needs JavaScript (`app/new/page.tsx`).
+- The deployed behaviour of the whole journey is covered by `yarn e2e` on the live site (060).
+- The token check accepts a signature whose last character was changed to a neighbour (A to B), because that character carries only 4 meaningful bits. It needs a valid token to begin with, so it is harmless, and it stays.
 
 ---
 
@@ -966,3 +985,23 @@ The greeting is chosen when the pass is created. Names are first names only. The
 **The budget changed** to 180 KB for making a pass and the three pass pages, and stays 150 KB for every other page. The home page, with very little of the app's own code, is already about 141 KB, mostly Next.js and React, so 150 on a pass page would mean cutting most of the app or dropping the framework. `yarn size` (`scripts/size.mjs`) fails when a page is over.
 
 **Rejected.** Keeping 150 everywhere (a check that always fails is ignored), and deferring more code (the same download later, with more ways to fail on a poor network).
+---
+
+### 060. Release checks
+**Status:** Accepted (T7.4). **Where:** `scripts/security-check.mjs`, `e2e/flow.spec.ts`, `playwright.config.ts`, `scripts/e2e.mjs`.
+
+**Context.** The tests run against a copy of the database on one computer. Before release, the same rules have to hold on the deployed site, with the real secret, the real database and the real Pages to Worker connection.
+
+**Decision.**
+- **The security cases are a script that talks to the site over HTTP,** like any stranger could. It can be run again after every change that touches links, roles or the PIN.
+- **It makes its own passes with made-up details and deletes them.** It never touches anyone else's pass. The one exception to deleting is a pass it expires on purpose, for the hourly cleanup.
+- **It expires that pass with wrangler,** because no request can change a pass's lifetime, and no such request should exist.
+- **Logs are checked by eye** in `wrangler tail`. The script sends recognisable values and lists what must not appear.
+- **Extra fields are ignored, not refused.** Case 10 passes when `"status":"DELIVERED"` changes nothing: each request reads only the fields it knows.
+- **One browser journey, not many.** Screen states are already covered by the component tests. It uses the installed Chrome, so there is no browser to download, and checks accessibility on each screen it passes.
+
+**Consequences.** A run on the live site adds to the live counts. It creates seven passes, within the limit of 20 a minute; running it twice in a minute makes it wait.
+
+**Run on the live site (27 December 2026).** Cases 1 to 13 passed in the script, the browser journey passed, the logs showed none of the test values, `TOKEN_SECRET` is set and no migration is waiting.
+
+**Rejected.** A test-only address on the Worker to expire or reset passes (a way in that would ship to production), and many browser tests (slow, and they break with every change of wording).

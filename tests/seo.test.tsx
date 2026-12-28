@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { metadata as customer } from "@/app/c/page";
 import { metadata as create } from "@/app/new/page";
+import { metadata as site } from "@/app/layout";
 import Home, { metadata as home } from "@/app/page";
 import { metadata as privacy } from "@/app/privacy/page";
 import { metadata as rider } from "@/app/r/page";
@@ -10,7 +11,14 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { metadata as seller } from "@/app/v/page";
 
+// The layout loads its fonts through Next's compiler, which tests do not run.
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
+
 describe("what search engines are told", () => {
+  it("every page carries Google's proof that the site is ours", () => {
+    expect(site.verification).toEqual({ google: "ALZDGDk04I4lwp05i-vyzoPomGvw_gNkJlKahVrXFPs" });
+  });
+
   it("the sitemap lists the public pages only", () => {
     expect(sitemap().map((entry) => entry.url)).toEqual([
       "https://dropnod.pages.dev/",
