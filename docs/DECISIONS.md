@@ -863,6 +863,7 @@ The greeting is chosen when the pass is created. Names are first names only. The
 - `robots.txt` blocks nothing. Blocking `/c/`, `/r/` or `/v/` would stop search engines reading their `noindex`, and could stop link previews for bots that obey the file.
 - The home title is "DropNod | Free delivery pass for online sellers", so a search result says what it is.
 - Structured data says only fixed, true things: a free web app. No ratings or counts, so no rich search result is expected.
+- The home page also names the site (`WebSite` structured data: `DropNod`, with `dropnod.pages.dev` as the backup name). Added after launch, when Google showed "Cloudflare" above the results. Google chooses the name itself, so this asks and cannot force it.
 
 **Telling them about the site (T7.5).**
 - Google Search Console uses a **URL prefix** property for `https://dropnod.pages.dev/`. A domain property needs DNS records, which are not ours to set on `pages.dev`.

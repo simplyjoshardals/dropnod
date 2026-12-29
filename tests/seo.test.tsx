@@ -48,8 +48,11 @@ describe("what search engines are told", () => {
     }
   });
 
-  it("the home page carries structured data for a free web app", () => {
+  it("the home page carries structured data: the site's name, and a free web app", () => {
     const json = renderToStaticMarkup(<Home />).match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];
-    expect(JSON.parse(json ?? "null")).toMatchObject({ "@type": "WebApplication", name: "DropNod", offers: { price: "0" } });
+    expect(JSON.parse(json ?? "null")).toMatchObject([
+      { "@type": "WebSite", name: "DropNod", alternateName: "dropnod.pages.dev", url: "https://dropnod.pages.dev/" },
+      { "@type": "WebApplication", name: "DropNod", offers: { price: "0" } },
+    ]);
   });
 });

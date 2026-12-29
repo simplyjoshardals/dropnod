@@ -13,16 +13,26 @@ export const metadata: Metadata = {
 };
 
 // Tells search engines what this is. Only true, fixed facts: no ratings or counts.
-const STRUCTURED_DATA = {
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  name: "DropNod",
-  url: `${SITE_URL}/`,
-  description: SITE_DESCRIPTION,
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Any",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" },
-};
+// WebSite gives the name shown above a search result; without it Google showed the host's ("Cloudflare").
+const STRUCTURED_DATA = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "DropNod",
+    alternateName: new URL(SITE_URL).host,
+    url: `${SITE_URL}/`,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "DropNod",
+    url: `${SITE_URL}/`,
+    description: SITE_DESCRIPTION,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Any",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" },
+  },
+];
 
 const STEPS = [
   [
